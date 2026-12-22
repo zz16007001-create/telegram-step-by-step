@@ -214,10 +214,15 @@ def merges():
 
 
 def merge_models(keys, price=None):
-    """يضم موديلات محددة في موديل واحد. السعر يختاره هو لو اختلف."""
+    """يضم موديلات دهب محددة في موديل واحد. السعر يختاره هو لو اختلف.
+    الضم للدهب فقط بقرار صاحب البرنامج؛ الشنط والأحذية لا تُضم."""
     keys = [k for k in dict.fromkeys(keys) if k]
     if len(keys) < 2:
         raise ValueError("علّم على موديلين على الأقل للضم")
+    for key in keys:
+        model = model_by_key(key)
+        if model is None or model.get("folder") != "دهب":
+            raise ValueError("الضم لموديلات الدهب فقط")
     merge = {"id": f"merge_{int(time.time() * 1000)}", "keys": keys,
              "price": price}
     STATE.update(lambda s: {**s, "merges": s.get("merges", []) + [merge]})

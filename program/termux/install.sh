@@ -8,7 +8,7 @@ for f in VERSION telegram-channel-rules.json README-AR.md app/main.py app/config
   [ -f "$SRC/$f" ] || { echo "حزمة ناقصة: $f — ما اتلمسش أي برنامج ولا بيانات"; exit 1; }
 done
 VER="$(tr -d ' \t\r\n' < "$SRC/VERSION")"
-pkg install -y python
+pkg install -y python python-pillow
 pip install "telethon<2"
 mkdir -p "$DEST/data/thumbs"
 if [ "$SRC" != "$DEST" ]; then

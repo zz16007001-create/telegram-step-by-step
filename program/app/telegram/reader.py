@@ -207,22 +207,72 @@ def load_access():
     return None
 
 
+THUMB_MAX_PX = 600  # حد صورة المعاينة الأقصى بقرار صاحب البرنامج
+
+
 def _thumb_choice(msg):
-    """أصغر عينة واضحة (s/m فقط، سقف 320px و100KB) — لا الصورة الأصلية."""
+    """أصغر عينة تصل لحد 600px أو تتجاوزه (تُصغَّر بعد التنزيل لحد
+    600)، وإن لم توجد فأكبر عينة متاحة — لا نكتفي بأصغر عينة موجودة
+    ولا ننزّل الأصلية الكاملة."""
     photo = getattr(msg, "photo", None)
     sizes = list(getattr(photo, "sizes", []) or []) if photo else []
     cands = []
     for sz in sizes:
         typ = str(getattr(sz, "type", "") or "")
-        if typ not in ("s", "m"):
+        if typ not in ("s", "m", "x", "y", "w"):
             continue
         dim = max(int(getattr(sz, "w", 0) or 0), int(getattr(sz, "h", 0) or 0))
-        declared = getattr(sz, "size", None)
-        if declared and int(declared) <= 100000 and dim <= 320:
-            cands.append((0 if dim >= 200 else 1, int(declared), sz))
-    if cands:
-        return min(cands, key=lambda c: (c[0], c[1]))[2]
-    return "s" if photo else None
+        if dim:
+            cands.append((dim, sz))
+    if not cands:
+        return "x" if photo else None
+    big_enough = [c for c in cands if c[0] >= THUMB_MAX_PX]
+    if big_enough:
+        return min(big_enough, key=lambda c: c[0])[1]
+    return max(cands, key=lambda c: c[0])[1]
+
+
+def _jpeg_dim(path):
+    """أبعاد JPEG من ترويستها بلا مكتبات، أو None."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    i = 2
+    while i + 9 < len(data):
+        if data[i] != 0xFF:
+            return None
+        marker = data[i + 1]
+        if marker in (0xC0, 0xC1, 0xC2):
+            h = int.from_bytes(data[i + 5:i + 7], "big")
+            w = int.from_bytes(data[i + 7:i + 9], "big")
+            return max(w, h)
+        length = int.from_bytes(data[i + 2:i + 4], "big")
+        if length < 2:
+            return None
+        i += 2 + length
+    return None
+
+
+def _shrink_thumb(path, max_px=THUMB_MAX_PX):
+    """يصغّر صورة المعاينة لحد max_px كأقصى ضلع. يرجع True لو بقت
+    في الحد، وFalse لو أكبر ومكتبة التصغير غير متاحة على الهاتف."""
+    dim = _jpeg_dim(path)
+    if dim is not None and dim <= max_px:
+        return True
+    try:
+        from PIL import Image
+    except ImportError:
+        return dim is not None and dim <= max_px
+    try:
+        with Image.open(path) as img:
+            img = img.convert("RGB")
+            img.thumbnail((max_px, max_px))
+            img.save(path, "JPEG", quality=82, optimize=True)
+    except Exception:
+        return False
+    dim = _jpeg_dim(path)
+    return dim is not None and dim <= max_px
 
 
 async def _fetch_models_async(channel_id, days):
@@ -274,13 +324,18 @@ async def _fetch_models_async(channel_id, days):
             tid = model.get("thumb_msg_id")
             if not tid or tid not in by_id:
                 continue
-            name = f"{ch.id}_{tid}.jpg"
+            name = f"{ch.id}_{tid}_600.jpg"
             path = THUMBS / name
             if not path.exists():
                 choice = _thumb_choice(by_id[tid])
                 if choice is not None:
                     try:
                         await client.download_media(by_id[tid], file=str(path), thumb=choice)
+                        if path.exists() and not _shrink_thumb(path):
+                            # بلا مكتبة تصغير على الهاتف: عينة أصغر في الحد
+                            await client.download_media(
+                                by_id[tid], file=str(path), thumb="m")
+                            _shrink_thumb(path)
                     except Exception:
                         path.unlink(missing_ok=True)
             if path.exists() and path.stat().st_size > 0:

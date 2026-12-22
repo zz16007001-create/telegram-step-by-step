@@ -1,5 +1,5 @@
 {
-  "version": "2.0.2",
+  "version": "2.0.3",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -44,7 +44,7 @@
     },
     {
       "path": "app/services/catalog.py",
-      "sha256": "53f5434f756f3d9bb4b6a89b034b3a226ff236d14662f57e552f3e6e5bb57f7a"
+      "sha256": "acf6dfb7a0e07ff77f02703905198bfe65426fe37d5cec16681104f8c68a129e"
     },
     {
       "path": "app/services/self_update.py",
@@ -60,7 +60,7 @@
     },
     {
       "path": "app/telegram/reader.py",
-      "sha256": "139467b8b904b3993c1f7a1f251a5d564403f95af15d93a417ebbeecf1e0a668"
+      "sha256": "8aed7d925c858320126cc6e88c0e9219f040ea79792dcb40f8396398a0f812d2"
     },
     {
       "path": "app/web/__init__.py",
@@ -72,15 +72,15 @@
     },
     {
       "path": "app/web/server.py",
-      "sha256": "1cc5f0a1c5d3b02016968ee0b5f5ea9fc5234385be8e9990e168d8ba4b93b1da"
+      "sha256": "db95d335bd04f0875bf5e908ff5102db5a210611d10fe6f989c427883d027a42"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "96233a1e0a22733c3d1cd1c8b68a3c92fa40a58beba16da591ecfc46e65b96f9"
+      "sha256": "810d97504e3345242997c90cbce34a32085f08cf2d95a44dcdd965c396530fb1"
     },
     {
       "path": "termux/install.sh",
-      "sha256": "ca0a0849bd13a07905250bb74c99c594e0377283da18f9934990d0ea4eade4e9"
+      "sha256": "f0adbace2028a082f01079972d501bf0b92f066307679040079885db38f1fd76"
     },
     {
       "path": "termux/open.sh",
@@ -96,12 +96,12 @@
     },
     {
       "path": "README-AR.md",
-      "sha256": "dcc1fd8a130e2424d8a01e77cd64f97dcb0a4b269baaed1d530b2428dee2cade"
+      "sha256": "8c693767d525c49ce84cac229a8a8937301afa7c2e99563330fb0774fb5afb2d"
     },
     {
       "path": "VERSION",
-      "sha256": "b4b16faea52dc04ccfe32f7b342094855923ebf599a3cac1940470a2d6d7c261"
+      "sha256": "be695fc8092ad3706d7d7d3b5104e1eaf8fe69666e5958e375c9952a06fa9514"
     }
   ],
-  "signature": "3f2d08f365d912174c559828beb9988d2dfe2baf509184fca6ea1834d5373cbda36a8ad0a611e720028a0fb5c834c861d228ca9b03e3ec5dca31492d6a516f09"
+  "signature": "5b3b760ffd4d3e14d396951ba7a724ac848cc97c798ca2cb166a2d55397de1d7eb619f4800bfec6627b540fde4de072d7dbe93e9a041678da6bb59b289fa4b05"
 }

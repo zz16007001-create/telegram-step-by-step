@@ -50,6 +50,10 @@ border:1px solid #cfe3f5;border-radius:10px;margin:6px 0}.chan label{margin:0;di
 .bar i{display:block;height:100%;background:#1565c0;width:0;transition:width .4s}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .pick{display:flex;gap:4px;align-items:center;font-size:13px;font-weight:600;margin:0}.pick input{width:auto}
+.card-foot{position:relative;margin-top:4px}.card-foot details{margin-top:0}
+.card-foot .pick{position:absolute;left:0;top:1px}
+.ignore-row{display:flex;margin-top:6px}
+button.ignore-btn{margin-inline-start:auto;padding:4px 10px;font-size:12px;border-radius:8px}
 .card-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .site-price{display:flex;gap:4px;align-items:center;flex:1;min-width:130px;font-size:13px;font-weight:600}.site-price input{flex:1;padding:6px;font-size:14px}
 .thumbs{display:grid;grid-template-columns:1fr;gap:4px}.thumbs.multi{grid-template-columns:1fr 1fr}.thumbs img{width:100%}
@@ -163,33 +167,37 @@ def _card(model, site_price, csrf, back):
     if incomplete and not model.get("merged_id"):
         add_rule = (f"<a class=\"btn secondary\" href=\"/add-rule?channel={model['channel_id']}"
                     f"&msg={model.get('msg_id') or ''}&back={quote(back)}\">أضف قاعدة</a>")
+    # لا نماذج متداخلة أبدًا: كل أزرار الكارت داخل نموذج الشبكة الواحد
+    # وتوجَّه بـ formaction، فلا يكسر المتصفح ملكية أي زر.
+    ignore = ""
+    if not model.get("merged_id") and (model.get("caption") or "").strip():
+        ignore = (f"<div class=\"ignore-row\">"
+                  f"<button class=\"secondary ignore-btn\" type=\"submit\" "
+                  f"formaction=\"/ignore-text\" name=\"ignore_key\" "
+                  f"value=\"{esc(model['key'])}\">تجاهل النص</button></div>")
     if model.get("merged_id"):
-        action = (f"<form method=\"post\" action=\"/unmerge\">"
-                  f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                  f"<input type=\"hidden\" name=\"merge_id\" value=\"{esc(model['merged_id'])}\">"
-                  f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">"
-                  f"<button class=\"secondary\" type=\"submit\">فك الضم</button></form>")
+        action = (f"<button class=\"secondary\" type=\"submit\" "
+                  f"formaction=\"/unmerge\" name=\"merge_id\" "
+                  f"value=\"{esc(model['merged_id'])}\">فك الضم</button>")
         pick = ""
     else:
-        ignore = ""
-        if (model.get("caption") or "").strip():
-            ignore = (f"<button class=\"secondary\" type=\"submit\" "
-                      f"formaction=\"/ignore-text\" name=\"ignore_key\" "
-                      f"value=\"{esc(model['key'])}\">تجاهل هذا النص</button>")
-        action = add_rule + ignore
+        action = add_rule
+        # اختيار الضم لموديلات الدهب فقط، أقصى يسار الكارت جنب نص التاجر
         pick = (f"<label class=\"pick\"><input type=\"checkbox\" name=\"pick\" "
-                f"value=\"{esc(model['key'])}\"> اختيار للضم</label>")
+                f"value=\"{esc(model['key'])}\"> اختيار للضم</label>"
+                if model.get("folder") == "دهب" else "")
     return (
         f"<div class=\"card\">{photo}"
         f"<div class=\"card-head\"><span class=\"badge {model['status']}\">{STATUS_AR[model['status']]}</span>"
         f"<span class=\"meta\">{esc(model.get('channel_name') or '')}</span></div>"
         f"<div class=\"lines\">{lines}</div>"
-        f"<div class=\"card-controls\">{pick}"
+        f"<div class=\"card-controls\">"
         f"<div class=\"site-price\"><span>سعر الموقع</span>"
         f"<input type=\"number\" inputmode=\"numeric\" name=\"price_{esc(model['key'])}\" "
         f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div></div>"
         + (f"<div class=\"row\">{action}</div>" if action else "")
-        + f"<details><summary>نص التاجر</summary><pre>{esc(model.get('caption') or '')}</pre></details>"
+        + f"<div class=\"card-foot\"><details><summary>نص التاجر</summary>"
+          f"<pre>{esc(model.get('caption') or '')}</pre>{ignore}</details>{pick}</div>"
         f"</div>")
 
 
@@ -198,14 +206,18 @@ def models_grid(models, site_prices, csrf, back):
     if not models:
         return "<p class=\"meta\">لا موديلات بعد — حدّث القنوات من صفحة القنوات والتحديث.</p>"
     cards = "".join(_card(m, site_prices.get(m["key"]), csrf, back) for m in models)
+    # الضم للدهب فقط: شريط الضم لا يظهر أصلًا بلا موديلات دهب
+    merge_bar = ""
+    if any(m.get("folder") == "دهب" and not m.get("merged_id") for m in models):
+        merge_bar = (f"<button type=\"submit\" name=\"action\" value=\"merge\">"
+                     f"ضم المحدد في موديل واحد</button>"
+                     f"<input type=\"number\" inputmode=\"numeric\" name=\"merge_price\" "
+                     f"placeholder=\"سعر الضم لو اختلف\" style=\"max-width:170px\">")
     return (
         f"<form method=\"post\" action=\"/models-action\">"
         f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
         f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">"
-        f"<div class=\"row\"><button type=\"submit\" name=\"action\" value=\"merge\">"
-        f"ضم المحدد في موديل واحد</button>"
-        f"<input type=\"number\" inputmode=\"numeric\" name=\"merge_price\" "
-        f"placeholder=\"سعر الضم لو اختلف\" style=\"max-width:170px\">"
+        f"<div class=\"row\">{merge_bar}"
         f"<button class=\"secondary\" type=\"submit\" name=\"action\" value=\"prices\">"
         f"حفظ أسعار الموقع</button></div>"
         f"<div class=\"grid\">{cards}</div></form>")

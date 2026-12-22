@@ -38,19 +38,30 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
             pass
 
         def _send(self, body, code=200, ctype="text/html; charset=utf-8", extra=None):
+            # رد واحد فقط لكل طلب: أي محاولة إرسال ثانية (خطأ بعد إرسال
+            # ناجح مثلًا) تُتجاهل، فلا تصل ترويسات مكررة للمتصفح أبدًا.
+            if getattr(self, "_sent", False):
+                return
+            self._sent = True
             data = body if isinstance(body, bytes) else body.encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Content-Security-Policy",
-                             "default-src 'none'; style-src 'unsafe-inline'; "
-                             "script-src 'unsafe-inline'; img-src 'self'; "
-                             "connect-src 'self'; form-action 'self'")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            for k, v in (extra or {}).items():
-                self.send_header(k, v)
-            self.end_headers()
-            self.wfile.write(data)
+            self.close_connection = True
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Connection", "close")
+                self.send_header("Content-Security-Policy",
+                                 "default-src 'none'; style-src 'unsafe-inline'; "
+                                 "script-src 'unsafe-inline'; img-src 'self'; "
+                                 "connect-src 'self'; form-action 'self'")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                for k, v in (extra or {}).items():
+                    if k.lower() != "content-length":
+                        self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
         def _redirect(self, back):
             self._send("", 303, extra={"Location": _safe_back(back)})
