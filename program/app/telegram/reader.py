@@ -1,0 +1,282 @@
+"""قراءة تيليجرام لبرنامج اختبار القواعد — قراءة فقط تمامًا.
+
+لا إرسال ولا انضمام ولا تعليم كمقروء ولا تعديل أي بيانات.
+فولدرات المتابعة فقط: احذية/شنط/دهب، والقنوات الـ88 في ملف القواعد فقط.
+ربط الصور بالنص المكمل بحسب بنية القناة في القواعد:
+- كابشن على ألبوم/صورة: صور نفس الألبوم هي صور الموديل.
+- نص مكمل وحده: يختم كتلة الصور قبله منذ النص السابق (أحذية/دهب).
+- ألبوم بلا كابشن قبل ألبوم مكبشن في الشنط/الدهب: حدوده تراجَع ولا يُدمج صامتًا.
+- نص مستبعد بالقواعد (فاصل/إيموجي/إعلان): يظهر مستبعدًا ولا يسرق صورًا.
+"""
+import asyncio
+import json
+import sys
+import threading
+from datetime import datetime, timezone
+
+from app.config import DATA, FOLDERS, THUMBS
+from app.rules.engine import apply_rules, load_rules
+ACCESS_FILE = DATA / "access.json"
+_lock = threading.Lock()  # اتصال واحد في المرة — لا مزاحمة جلسات
+
+
+# ---------- تجميع الرسائل إلى موديلات (نقي، قابل للاختبار) ----------
+
+def _is_excluded_text(ch, text):
+    return apply_rules(ch, text)["status"] == "excluded"
+
+
+def group_models(ch, msgs):
+    """msgs: رسائل مرتبة من الأقدم للأحدث، لكل رسالة: id, text,
+    grouped_id, has_photo, has_media, date. يرجع قائمة موديلات."""
+    # طيّ الألبومات في وحدات
+    units, albums = [], {}
+    for m in msgs:
+        gid = m.get("grouped_id")
+        if gid:
+            albums.setdefault(gid, []).append(m)
+        elif (m.get("text") or "").strip() or m.get("has_photo") or m.get("has_media"):
+            units.append([m])
+    for gid, ms in albums.items():
+        units.append(sorted(ms, key=lambda x: x["id"]))
+    units.sort(key=lambda ms: ms[0]["id"])
+
+    models, pending = [], []  # pending: صور/وسائط بلا كابشن تنتظر نصها المكمل
+
+    def flush_pending(reason):
+        if pending:
+            models.append({"caption": "", "caption_msg_id": None,
+                           "photo_msg_ids": [p["id"] for p in pending if p.get("has_photo")],
+                           "media_count": len(pending),
+                           "date": pending[-1].get("date"),
+                           "grouping_reason": reason})
+            pending.clear()
+
+    for ms in units:
+        texts = [m for m in ms if (m.get("text") or "").strip()]
+        photos = [m for m in ms if m.get("has_photo")]
+        media = [m for m in ms if m.get("has_photo") or m.get("has_media")]
+        if texts:
+            cap = texts[0]
+            text = cap["text"].strip()
+            if _is_excluded_text(ch, text) and not photos:
+                flush_pending("صور بلا نص مكمل قبل فاصل/نص مستبعد — مراجعة")
+                models.append({"caption": text, "caption_msg_id": cap["id"],
+                               "photo_msg_ids": [], "media_count": 0,
+                               "date": cap.get("date"), "grouping_reason": None})
+                continue
+            if photos or media:
+                # كابشن على الألبوم/الصورة نفسها
+                if pending:
+                    if ch.folder == "احذية":
+                        photos = [p for p in pending if p.get("has_photo")] + photos
+                        media = list(pending) + media
+                        pending.clear()
+                    else:
+                        flush_pending("ألبوم بلا كابشن قبل كابشن مكبشن — حدوده تراجَع بحسب قواعد القناة")
+                models.append({"caption": text, "caption_msg_id": cap["id"],
+                               "photo_msg_ids": [p["id"] for p in photos],
+                               "media_count": len(media),
+                               "date": cap.get("date"), "grouping_reason": None})
+            else:
+                # نص مكمل وحده يختم كتلة الصور قبله
+                models.append({"caption": text, "caption_msg_id": cap["id"],
+                               "photo_msg_ids": [p["id"] for p in pending if p.get("has_photo")],
+                               "media_count": len(pending),
+                               "date": cap.get("date"), "grouping_reason": None})
+                pending.clear()
+        elif media:
+            pending.extend(media)
+    flush_pending("صور أحدث بلا نص مكمل بعد — موديل لم يكتمل أو حدوده تراجَع")
+    return models
+
+
+def evaluate_models(ch, msgs, count):
+    """تجميع + تطبيق القواعد، وأحدث `count` موديل أولًا."""
+    models = group_models(ch, msgs)
+    out = []
+    for model in models:
+        r = apply_rules(ch, model["caption"])
+        if model.get("grouping_reason") and r["status"] != "excluded":
+            r["reasons"] = [model["grouping_reason"]] + r["reasons"]
+            r["status"] = "review"
+        msg_id = model["caption_msg_id"] or (
+            model["photo_msg_ids"][-1] if model["photo_msg_ids"] else None)
+        out.append({**model, **r, "msg_id": msg_id, "channel_id": ch.id,
+                    "channel_name": ch.name, "folder": ch.folder,
+                    "key": f"{ch.id}:{msg_id}",
+                    "link": ch.post_link(msg_id) if msg_id else None,
+                    "thumb_msg_id": model["photo_msg_ids"][0] if model["photo_msg_ids"] else None})
+    return list(reversed(out))[:count]
+
+
+# ---------- اتصال تيليجرام (قراءة فقط) ----------
+
+async def _folder_channels(client):
+    from telethon.tl.functions.messages import GetDialogFiltersRequest
+    res = await client(GetDialogFiltersRequest())
+    out = {}
+    for f in getattr(res, "filters", res):
+        title = getattr(getattr(f, "title", None), "text", None) or getattr(f, "title", "")
+        if title in FOLDERS:
+            ids = []
+            for peer in getattr(f, "include_peers", []) or []:
+                cid = getattr(peer, "channel_id", None) or getattr(peer, "chat_id", None)
+                if cid:
+                    ids.append(int(cid))
+            out[title] = ids
+    return out
+
+
+async def _check_access(client, channels):
+    """يتحقق من وصول الحساب لكل قناة من الـ88: في فولدرها؟ كيانها معروف؟"""
+    folders = await _folder_channels(client)
+    wanted = set(channels)
+    entities = {}
+    async for d in client.iter_dialogs():
+        eid = getattr(d.entity, "id", None)
+        if eid in wanted:
+            entities[int(eid)] = d.entity
+        if len(entities) == len(wanted):
+            break
+    status = {}
+    for cid, ch in channels.items():
+        in_folder = cid in folders.get(ch.folder, [])
+        reachable = cid in entities
+        status[str(cid)] = {
+            "in_folder": in_folder, "reachable": reachable,
+            "ok": bool(in_folder and reachable),
+            "note": ("موجودة في فولدرها ويمكن الوصول لها" if in_folder and reachable else
+                     "في القواعد لكن غير موجودة في فولدر " + ch.folder if reachable else
+                     "غير ظاهرة في محادثات الحساب — لا وصول"),
+        }
+    extra = {f: [i for i in ids if i not in channels] for f, ids in folders.items()}
+    return {"checked_at": datetime.now(timezone.utc).isoformat(),
+            "folders": {f: len(ids) for f, ids in folders.items()},
+            "extra_in_folders": {f: len(v) for f, v in extra.items()},
+            "channels": status}
+
+
+def check_access():
+    """تحقق حي من القنوات الـ88 وحفظ النتيجة محليًا. قراءة فقط."""
+    with _lock:
+        return asyncio.run(_check_access_async())
+
+
+async def _check_access_async():
+    from app.telegram.client import get_client
+    _, channels = load_rules()
+    client = get_client()
+    await client.connect()
+    try:
+        if not await client.is_user_authorized():
+            raise RuntimeError("غير مسجل الدخول — شغّل أمر login أولًا")
+        result = await _check_access(client, channels)
+    finally:
+        await client.disconnect()
+    ACCESS_FILE.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    return result
+
+
+def load_access():
+    if ACCESS_FILE.exists():
+        try:
+            return json.loads(ACCESS_FILE.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            return None
+    return None
+
+
+def _thumb_choice(msg):
+    """أصغر عينة واضحة (s/m فقط، سقف 320px و100KB) — لا الصورة الأصلية."""
+    photo = getattr(msg, "photo", None)
+    sizes = list(getattr(photo, "sizes", []) or []) if photo else []
+    cands = []
+    for sz in sizes:
+        typ = str(getattr(sz, "type", "") or "")
+        if typ not in ("s", "m"):
+            continue
+        dim = max(int(getattr(sz, "w", 0) or 0), int(getattr(sz, "h", 0) or 0))
+        declared = getattr(sz, "size", None)
+        if declared and int(declared) <= 100000 and dim <= 320:
+            cands.append((0 if dim >= 200 else 1, int(declared), sz))
+    if cands:
+        return min(cands, key=lambda c: (c[0], c[1]))[2]
+    return "s" if photo else None
+
+
+async def _fetch_models_async(channel_id, count):
+    from app.telegram.client import get_client
+    _, channels = load_rules()
+    ch = channels.get(int(channel_id))
+    if ch is None:
+        raise ValueError("قناة خارج الـ88 في ملف القواعد — البرنامج لا يقرأها")
+    client = get_client()
+    await client.connect()
+    try:
+        if not await client.is_user_authorized():
+            raise RuntimeError("غير مسجل الدخول — شغّل أمر login أولًا")
+        folders = await _folder_channels(client)
+        if ch.id not in folders.get(ch.folder, []):
+            raise RuntimeError(f"القناة غير موجودة في فولدر {ch.folder} على الحساب — لا تُقرأ")
+        entity = None
+        async for d in client.iter_dialogs():
+            if getattr(d.entity, "id", None) == ch.id:
+                entity = d.entity
+                break
+        if entity is None:
+            raise RuntimeError("لا وصول للقناة في محادثات الحساب")
+        limit = min(600, max(200, count * 15))
+        raw = [m async for m in client.iter_messages(entity, limit=limit)]
+        msgs = [{
+            "id": m.id, "text": m.message or "",
+            "grouped_id": getattr(m, "grouped_id", None),
+            "has_photo": bool(getattr(m, "photo", None)),
+            "has_media": bool(getattr(m, "media", None)),
+            "date": m.date.isoformat() if getattr(m, "date", None) else None,
+            "_msg": m,
+        } for m in reversed(raw)]
+        models = evaluate_models(ch, msgs, count)
+        # صورة مصغرة واحدة لكل موديل، محفوظة محليًا
+        THUMBS.mkdir(parents=True, exist_ok=True)
+        by_id = {m["id"]: m["_msg"] for m in msgs}
+        for model in models:
+            model["thumb_file"] = None
+            tid = model.get("thumb_msg_id")
+            if not tid or tid not in by_id:
+                continue
+            name = f"{ch.id}_{tid}.jpg"
+            path = THUMBS / name
+            if not path.exists():
+                choice = _thumb_choice(by_id[tid])
+                if choice is not None:
+                    try:
+                        await client.download_media(by_id[tid], file=str(path), thumb=choice)
+                    except Exception:
+                        path.unlink(missing_ok=True)
+            if path.exists() and path.stat().st_size > 0:
+                model["thumb_file"] = name
+        return ch, models
+    finally:
+        await client.disconnect()
+
+
+def fetch_models(channel_id, count=20):
+    count = max(1, min(50, int(count)))
+    with _lock:
+        return asyncio.run(_fetch_models_async(channel_id, count))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "login":
+        from app.telegram.client import login
+        asyncio.run(login())
+    elif len(sys.argv) > 1 and sys.argv[1] == "check":
+        res = check_access()
+        ok = sum(1 for s in res["channels"].values() if s["ok"])
+        print(f"قنوات يمكن الوصول لها في فولدراتها: {ok}/88")
+        for cid, s in res["channels"].items():
+            if not s["ok"]:
+                print(cid, s["note"])
+    else:
+        print("الأوامر: login | check")

@@ -1,0 +1,235 @@
+"""خادم الواجهة على الهاتف فقط (127.0.0.1) — توجيه الطلبات للخدمات.
+
+كل نص تاجر/اسم قناة يُهرَّب في العرض، وكل POST محمي برمز حماية،
+والجلسة ثابتة في data/ حتى بعد تحديث البرنامج.
+"""
+import json
+import secrets
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from app.config import DATA, PORT
+from app.rules import user_rules
+from app.rules.engine import load_rules
+from app.services import catalog, self_update
+from app.web import views
+from app.web.auth import COOKIE, COOKIE_MAX_AGE, LoginState
+
+
+def _safe_back(back):
+    back = back or "/"
+    return back if back.startswith("/") and not back.startswith("//") else "/"
+
+
+def make_handler(login_state, job=None, check_access=None, load_access=None,
+                 update_check=None, update_apply=None):
+    job = job or catalog.JOB
+    if check_access is None:
+        from app.telegram.reader import check_access as check_access
+    if load_access is None:
+        from app.telegram.reader import load_access as load_access
+    update_check = update_check or self_update.check
+    update_apply = update_apply or self_update.apply_update
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _send(self, body, code=200, ctype="text/html; charset=utf-8", extra=None):
+            data = body if isinstance(body, bytes) else body.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Security-Policy",
+                             "default-src 'none'; style-src 'unsafe-inline'; "
+                             "script-src 'unsafe-inline'; img-src 'self'; "
+                             "connect-src 'self'; form-action 'self'")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _redirect(self, back):
+            self._send("", 303, extra={"Location": _safe_back(back)})
+
+        def _cookie(self):
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                if "=" in part:
+                    k, v = part.strip().split("=", 1)
+                    if k == COOKIE:
+                        return v
+            return None
+
+        def _authed(self):
+            return login_state.cookie_valid(self._cookie())
+
+        def _error(self, message, code=400):
+            self._send(views.page("خطأ", f"<p class=\"bad\">{views.esc(message)}</p>"
+                                         "<p><a href=\"/\">← الموديلات</a></p>"), code)
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            q = parse_qs(u.query)
+            if u.path == "/login":
+                cookie = login_state.try_login((q.get("code") or [""])[0])
+                if not cookie:
+                    return self._error("رابط الدخول غير صالح — افتحه من اختصار البرنامج", 403)
+                return self._send(views.page("دخول", "<p>تم الدخول. <a href=\"/\">افتح الموديلات</a></p>"),
+                                  extra={"Set-Cookie": f"{COOKIE}={cookie}; Path=/; HttpOnly; "
+                                                       f"SameSite=Lax; Max-Age={COOKIE_MAX_AGE}"})
+            if not self._authed():
+                return self._error("افتح البرنامج من اختصاره على الهاتف مرة واحدة، "
+                                   "وبعدها الجلسة ثابتة حتى بعد التحديث", 403)
+            try:
+                csrf = login_state.csrf_token()
+                if u.path == "/":
+                    folder = (q.get("folder") or ["الكل"])[0]
+                    models = catalog.apply_merges(catalog.cached_models(
+                        folder=None if folder == "الكل" else folder))
+                    return self._send(views.render_digest(
+                        models, folder, catalog.site_prices(), csrf, job.progress))
+                if u.path == "/preview":
+                    _, channels = load_rules()
+                    cid = (q.get("channel") or [""])[0]
+                    selected = channels.get(int(cid)) if cid.isdigit() else None
+                    models = (catalog.apply_merges(
+                        catalog.cached_models(channel_id=selected.id))
+                        if selected else [])
+                    return self._send(views.render_preview(
+                        channels, selected, models, catalog.site_prices(),
+                        csrf, job.progress))
+                if u.path == "/channels":
+                    _, channels = load_rules()
+                    return self._send(views.render_channels(
+                        channels, load_access(), csrf, job.progress))
+                if u.path == "/more":
+                    _, channels = load_rules()
+                    return self._send(views.render_more(
+                        catalog.settings(), user_rules.list_rules(), channels, csrf))
+                if u.path == "/add-rule":
+                    _, channels = load_rules()
+                    cid = int((q.get("channel") or ["0"])[0])
+                    msg = (q.get("msg") or [""])[0]
+                    back = _safe_back((q.get("back") or ["/"])[0])
+                    channel = channels.get(cid)
+                    if channel is None:
+                        return self._error("قناة غير معروفة", 404)
+                    caption = ""
+                    for model in catalog.cached_models(channel_id=cid):
+                        if str(model.get("msg_id")) == msg:
+                            caption = model.get("caption") or ""
+                            break
+                    return self._send(views.render_add_rule(
+                        channel, caption, csrf, back, msg))
+                if u.path == "/api/progress":
+                    return self._send(json.dumps(job.progress, ensure_ascii=False),
+                                      ctype="application/json; charset=utf-8")
+                if u.path.startswith("/thumb/"):
+                    name = Path(u.path).name
+                    path = DATA / "thumbs" / name
+                    if name.endswith(".jpg") and path.is_file():
+                        return self._send(path.read_bytes(), ctype="image/jpeg")
+                    return self._send("غير موجود", 404, "text/plain; charset=utf-8")
+                return self._error("صفحة غير موجودة", 404)
+            except Exception as e:
+                return self._error(str(e), 500)
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            if not self._authed():
+                return self._send("غير مسجل", 403, "text/plain; charset=utf-8")
+            length = int(self.headers.get("Content-Length") or 0)
+            form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+            if not secrets.compare_digest((form.get("token") or [""])[0],
+                                          login_state.csrf_token()):
+                return self._send("رمز حماية غير صالح", 403, "text/plain; charset=utf-8")
+            back = _safe_back((form.get("back") or ["/"])[0])
+            try:
+                if u.path == "/check":
+                    check_access()
+                    return self._redirect("/channels")
+                if u.path == "/refresh":
+                    values = form.get("channels") or []
+                    _, channels = load_rules()
+                    ids = (list(channels) if values == ["all"]
+                           else [int(v) for v in values if v.isdigit()
+                                 and int(v) in channels])
+                    if ids:
+                        job.start(ids)
+                    return self._redirect(back if back != "/" else "/channels")
+                if u.path == "/refresh-stop":
+                    job.stop()
+                    return self._redirect("/channels")
+                if u.path == "/models-action":
+                    action = (form.get("action") or [""])[0]
+                    if action == "merge":
+                        price = (form.get("merge_price") or [""])[0].strip() or None
+                        catalog.merge_models(form.get("pick") or [], price)
+                    elif action == "prices":
+                        catalog.save_site_prices(
+                            {k[6:]: v[0] for k, v in form.items()
+                             if k.startswith("price_")})
+                    return self._redirect(back)
+                if u.path == "/unmerge":
+                    catalog.unmerge((form.get("merge_id") or [""])[0])
+                    return self._redirect(back)
+                if u.path == "/add-rule":
+                    _, channels = load_rules()
+                    cid = int((form.get("channel") or ["0"])[0])
+                    msg = (form.get("msg") or [""])[0]
+                    channel = channels[cid]
+                    caption = ""
+                    for model in catalog.cached_models(channel_id=cid):
+                        if str(model.get("msg_id")) == msg:
+                            caption = model.get("caption") or ""
+                            break
+                    shapes = {f: (form.get(f) or [""])[0]
+                              for f in ("price", "code", "sizes")}
+                    rules, result = user_rules.try_rules(channel, caption, shapes)
+                    if (form.get("action") or [""])[0] == "save":
+                        user_rules.save_rules(rules)
+                        return self._redirect(back)
+                    return self._send(views.render_add_rule(
+                        channel, caption, login_state.csrf_token(), back, msg,
+                        result=result, shapes=shapes))
+                if u.path == "/delete-rule":
+                    user_rules.delete_rule((form.get("rule_id") or [""])[0])
+                    return self._redirect("/more")
+                if u.path == "/settings":
+                    catalog.save_settings(
+                        {"models_per_channel": (form.get("models_per_channel")
+                                                or ["20"])[0]})
+                    return self._redirect("/more")
+                if u.path in ("/update-check", "/update-apply"):
+                    manifest, message = update_check()
+                    _, channels = load_rules()
+                    if manifest and u.path == "/update-apply":
+                        version = update_apply(manifest)
+                        self._send(views.page(
+                            "تم التحديث",
+                            f"<p>تم التحديث إلى {views.esc(version)}، البرنامج "
+                            "بيعيد تشغيل نفسه وإعداداتك واتصالك محفوظة.</p>"))
+                        threading.Timer(0.5, self_update.restart).start()
+                        return
+                    if manifest:
+                        message = (f"فيه تحديث {manifest['version']} جاهز — "
+                                   "دوس «حدّث دلوقتي»")
+                    return self._send(views.render_more(
+                        catalog.settings(), user_rules.list_rules(), channels,
+                        login_state.csrf_token(), update_msg=message))
+                return self._error("صفحة غير موجودة", 404)
+            except Exception as e:
+                return self._error(str(e), 400)
+
+    return Handler
+
+
+def serve(port=PORT):
+    login_state = LoginState(port=port)
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(login_state))
+    print(f"البرنامج يعمل على http://127.0.0.1:{port}")
+    print("رابط الدخول أول مرة (وبعده الجلسة ثابتة):", login_state.link)
+    server.serve_forever()

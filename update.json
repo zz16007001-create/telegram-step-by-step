@@ -1,0 +1,107 @@
+{
+  "version": "2.0.0",
+  "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
+  "files": [
+    {
+      "path": "app/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/config.py",
+      "sha256": "619581240c9d12d27a40465c842d338cdbff9e85d59fde8c8c1763805dbd8ec0"
+    },
+    {
+      "path": "app/core/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/core/signing.py",
+      "sha256": "09ff34bc451123e6442c9fd8ff8ce2d0921788711441ea170f8fe4501e536355"
+    },
+    {
+      "path": "app/core/storage.py",
+      "sha256": "b0e7c7eab486626304fabdc2ef36b2abef325b98b4a9d621b945a362aaa6a774"
+    },
+    {
+      "path": "app/main.py",
+      "sha256": "8bf90735ab79f4f16c1b1db19dfe0e6d57be012b5f77291e77347ee96abb3869"
+    },
+    {
+      "path": "app/rules/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/rules/engine.py",
+      "sha256": "aaa5e954b80e164bd51e957e16eadc82ac0fc041f99696434495301b98931dfc"
+    },
+    {
+      "path": "app/rules/user_rules.py",
+      "sha256": "11e7b48110aeb5317f924848511f965bfb823fff6cd7c7e563f234645affe93c"
+    },
+    {
+      "path": "app/services/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/services/catalog.py",
+      "sha256": "ed288baa6011709e1d79476f28fa5dc87b9f8ce62c6d39ab777ca3cf59bb091c"
+    },
+    {
+      "path": "app/services/self_update.py",
+      "sha256": "093fc61e363441af25ebdcfebb3f9a359e0ed63b4b621d86f8ccb5561f6f23d8"
+    },
+    {
+      "path": "app/telegram/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/telegram/client.py",
+      "sha256": "fa35d682b8c64fbde0464e74e99c692f16a3f94980e9ac85af5c530a9227b681"
+    },
+    {
+      "path": "app/telegram/reader.py",
+      "sha256": "daba7af7eb1e2d278861b2e7dfa07f6e4ae9841ade965a7072d7de8252ac2c86"
+    },
+    {
+      "path": "app/web/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/web/auth.py",
+      "sha256": "13f97bdbba57335659de0365f2e529b6cac3302396f8f3e0767600ba1f451830"
+    },
+    {
+      "path": "app/web/server.py",
+      "sha256": "eb879a81e046caad9c00f32e710588d9d6635e3db0541890602068d361a47f8d"
+    },
+    {
+      "path": "app/web/views.py",
+      "sha256": "871cd7499bc699d32ac4215981a16f28e9a01310a3bab38a9c4eb91fac4ed40b"
+    },
+    {
+      "path": "termux/install.sh",
+      "sha256": "ca0a0849bd13a07905250bb74c99c594e0377283da18f9934990d0ea4eade4e9"
+    },
+    {
+      "path": "termux/open.sh",
+      "sha256": "6891b0961cc88172e7f8a34b0565613cf88aa8ab036ba7a3261deedda235275e"
+    },
+    {
+      "path": "termux/run.sh",
+      "sha256": "32fd56798641b35dfe794e8f75c932cec7752fea73ceeae956897c083a4bd4d6"
+    },
+    {
+      "path": "telegram-channel-rules.json",
+      "sha256": "092ccb678ee6fe85941c915e354ec46a4f6e85b37c965c3df3899c3e24a678f8"
+    },
+    {
+      "path": "README-AR.md",
+      "sha256": "837c2ac0759dc6a4fa15bec1c49ffb47c8a6a4ee33075c9f7a56cbf220796b9c"
+    },
+    {
+      "path": "VERSION",
+      "sha256": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+    }
+  ],
+  "signature": "dd8b3da7e19bb6dd871f2b1522b018aa2cec4ec840536806888ca157576618903e3ba1565b319b7ddd5a5be880469b06cbc42674c142ae90c36c887ebd863802"
+}
