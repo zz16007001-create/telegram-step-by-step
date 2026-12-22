@@ -100,11 +100,13 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                         if selected else [])
                     return self._send(views.render_preview(
                         channels, selected, models, catalog.site_prices(),
-                        csrf, job.progress))
+                        csrf, job.progress,
+                        days=catalog.settings()["refresh_days"]))
                 if u.path == "/channels":
                     _, channels = load_rules()
                     return self._send(views.render_channels(
-                        channels, load_access(), csrf, job.progress))
+                        channels, load_access(), csrf, job.progress,
+                        days=catalog.settings()["refresh_days"]))
                 if u.path == "/more":
                     _, channels = load_rules()
                     return self._send(views.render_more(
@@ -154,12 +156,20 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 if u.path == "/refresh":
                     values = form.get("channels") or []
                     _, channels = load_rules()
-                    ids = (list(channels) if values == ["all"]
+                    scope = (form.get("scope") or [""])[0]
+                    ids = (list(channels) if scope == "all" or values == ["all"]
                            else [int(v) for v in values if v.isdigit()
                                  and int(v) in channels])
+                    days = catalog.save_settings(
+                        {"refresh_days": (form.get("days") or ["1"])[0]}
+                    )["refresh_days"]
                     if ids:
-                        job.start(ids)
+                        job.start(ids, days)
                     return self._redirect(back if back != "/" else "/channels")
+                if u.path == "/api/progress-ack":
+                    job.acknowledge()
+                    return self._send(json.dumps(job.progress, ensure_ascii=False),
+                                      ctype="application/json; charset=utf-8")
                 if u.path == "/refresh-stop":
                     job.stop()
                     return self._redirect("/channels")
@@ -200,8 +210,8 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     return self._redirect("/more")
                 if u.path == "/settings":
                     catalog.save_settings(
-                        {"models_per_channel": (form.get("models_per_channel")
-                                                or ["20"])[0]})
+                        {"refresh_days": (form.get("refresh_days")
+                                          or ["1"])[0]})
                     return self._redirect("/more")
                 if u.path in ("/update-check", "/update-apply"):
                     manifest, message = update_check()

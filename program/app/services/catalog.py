@@ -6,7 +6,7 @@
 import threading
 import time
 
-from app.config import DATA, DEFAULT_SETTINGS
+from app.config import DATA, DEFAULT_SETTINGS, MAX_REFRESH_DAYS
 from app.core.storage import JsonStore
 from app.rules.engine import load_rules
 
@@ -15,16 +15,26 @@ STATE = JsonStore(DATA / "state.json", {"site_prices": {}, "merges": []})
 CACHE = JsonStore(DATA / "catalog.json", {})
 
 
+def clamp_days(value):
+    try:
+        return max(1, min(MAX_REFRESH_DAYS, int(value)))
+    except (TypeError, ValueError):
+        return DEFAULT_SETTINGS["refresh_days"]
+
+
 def settings():
+    # الإعدادات المحفوظة كلها تبقى كما هي (ومنها models_per_channel
+    # القديمة إن وجدت) لكنها لا تحكم؛ الحكم لعدد الأيام فقط.
     merged = dict(DEFAULT_SETTINGS)
     merged.update(SETTINGS.read() or {})
+    merged["refresh_days"] = clamp_days(merged.get("refresh_days"))
     return merged
 
 
 def save_settings(values):
     current = settings()
-    if "models_per_channel" in values:
-        current["models_per_channel"] = max(1, min(50, int(values["models_per_channel"])))
+    if "refresh_days" in values:
+        current["refresh_days"] = clamp_days(values["refresh_days"])
     SETTINGS.write(current)
     return current
 
@@ -40,30 +50,40 @@ class RefreshJob:
         self.progress = {"state": "idle", "done": 0, "total": 0,
                          "current": "", "errors": []}
 
-    def _fetch(self, channel_id, count):
+    def _fetch(self, channel_id, days):
         if self._fetcher is not None:
-            return self._fetcher(channel_id, count)
+            return self._fetcher(channel_id, days)
         from app.telegram.reader import fetch_models
-        return fetch_models(channel_id, count)
+        return fetch_models(channel_id, days)
 
-    def start(self, channel_ids):
+    def start(self, channel_ids, days=None):
         with self._lock:
             if self._thread and self._thread.is_alive():
                 return False
             self._stop.clear()
+            days = clamp_days(settings()["refresh_days"] if days is None else days)
             self.progress = {"state": "running", "done": 0,
                              "total": len(channel_ids), "current": "",
-                             "errors": []}
+                             "errors": [], "days": days}
             self._thread = threading.Thread(
-                target=self._run, args=(list(channel_ids),), daemon=True)
+                target=self._run, args=(list(channel_ids), days), daemon=True)
             self._thread.start()
             return True
 
     def stop(self):
         self._stop.set()
 
-    def _run(self, channel_ids):
-        count = settings()["models_per_channel"]
+    def acknowledge(self):
+        """بعد عرض نتيجة تحديث منتهي مرة واحدة ترجع الحالة idle،
+        فلا تعيد الصفحة التحميل في حلقة عند كل فتح."""
+        with self._lock:
+            if self.progress["state"] in ("done", "stopped"):
+                self.progress = {"state": "idle", "done": 0, "total": 0,
+                                 "current": "", "errors": []}
+                return True
+            return False
+
+    def _run(self, channel_ids, days):
         _, channels = load_rules()
         for cid in channel_ids:
             if self._stop.is_set():
@@ -72,7 +92,7 @@ class RefreshJob:
             ch = channels.get(int(cid))
             self.progress["current"] = ch.name if ch else str(cid)
             try:
-                _, models = self._fetch(int(cid), count)
+                _, models = self._fetch(int(cid), days)
                 CACHE.update(lambda cur, cid=str(cid), models=models: {
                     **cur, cid: {"updated_at": int(time.time()),
                                  "models": models}})

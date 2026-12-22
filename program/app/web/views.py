@@ -19,23 +19,24 @@ header{background:linear-gradient(135deg,#1565c0,#42a5f5);color:#fff;padding:14p
 header h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.92}
 nav{display:flex;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #cfe3f5;flex-wrap:wrap}
 nav a{color:#1565c0;font-weight:700;text-decoration:none;padding:6px 12px;border-radius:999px;background:#e3f0fb}
-main{padding:12px;max-width:900px;margin:auto}h2{font-size:17px;margin:16px 0 8px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.card{background:#fff;border:1px solid #cfe3f5;border-radius:14px;padding:10px;overflow:hidden}
-.photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#dcecf9}
-.noimg{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#dcecf9;border-radius:10px;color:#567}
+main{padding:8px;max-width:900px;margin:auto}h2{font-size:17px;margin:16px 0 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#fff;border:1px solid #cfe3f5;border-radius:12px;padding:6px;overflow:hidden}
+.photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#dcecf9;display:block}
+.noimg{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;background:#dcecf9;border-radius:10px;color:#567}
 .count{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(13,43,69,.82);color:#fff;
 padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
-.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;margin:8px 0 4px}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 2px 2px}
 .accepted{background:#e0f2e4;color:#146c2e}.review{background:#fff3cd;color:#8a6d00}.excluded{background:#f3d9d9;color:#8c1d1d}
-.lines{font-size:15px;line-height:1.9;font-weight:600;word-break:break-word}
-.meta{font-size:13px;color:#567;line-height:1.8}
+.lines{display:flex;flex-wrap:wrap;gap:0 12px;font-size:14px;line-height:1.55;font-weight:600;word-break:break-word;margin:0 2px}
+.meta{font-size:12px;color:#567;line-height:1.5}
 button,.btn{background:#1565c0;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;
 font-weight:700;cursor:pointer;display:inline-block;text-decoration:none}
 button.secondary,.btn.secondary{background:#e3f0fb;color:#1565c0}
 button.danger{background:#c62828}input,select,textarea{font-size:15px;padding:8px;border:1px solid #b9d4ee;border-radius:8px;width:100%}
 label{font-size:14px;font-weight:600;display:block;margin:10px 0 4px}
-details{margin-top:8px}summary{cursor:pointer;color:#1565c0;font-weight:700;font-size:14px}
+details{margin-top:4px}summary{cursor:pointer;color:#1565c0;font-weight:700;font-size:13px}
 pre{white-space:pre-wrap;word-break:break-word;background:#f4f9fe;border:1px solid #dcecf9;border-radius:8px;
 padding:10px;font-family:inherit;font-size:14px;line-height:1.7}
 .chan{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;background:#fff;
@@ -44,12 +45,14 @@ border:1px solid #cfe3f5;border-radius:10px;margin:6px 0}.chan label{margin:0;di
 .bar{height:14px;background:#dcecf9;border-radius:999px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:#1565c0;width:0;transition:width .4s}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-.pick{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600}.pick input{width:auto}
-.site-price{display:flex;gap:6px;align-items:center;margin-top:8px}.site-price input{flex:1}
-.thumbs{display:flex;gap:4px}.thumbs img{width:48%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.pick{display:flex;gap:4px;align-items:center;font-size:13px;font-weight:600;margin:0}.pick input{width:auto}
+.card-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.site-price{display:flex;gap:4px;align-items:center;flex:1;min-width:130px;font-size:13px;font-weight:600}.site-price input{flex:1;padding:6px;font-size:14px}
+.thumbs{display:grid;grid-template-columns:1fr;gap:4px}.thumbs.multi{grid-template-columns:1fr 1fr}.thumbs img{width:100%}
 """
 
 JS = """
+let sawRunning=false;
 async function pollProgress(){
   const box=document.getElementById('progress'); if(!box) return;
   try{
@@ -58,8 +61,14 @@ async function pollProgress(){
     box.querySelector('i').style.width=pct+'%';
     const states={idle:'لا تحديث شغال',running:'بيحدّث: '+p.current,stopped:'وقف التحديث',done:'انتهى التحديث'};
     box.querySelector('.ptext').textContent=(states[p.state]||p.state)+' — '+p.done+'/'+p.total+(p.errors.length?' — أخطاء: '+p.errors.length:'');
-    if(p.state==='running') setTimeout(pollProgress,800);
-    else if(p.state==='done'||p.state==='stopped') setTimeout(()=>location.reload(),1200);
+    if(p.state==='running'){ sawRunning=true; setTimeout(pollProgress,800); }
+    else if(p.state==='done'||p.state==='stopped'){
+      const reloadOnce=sawRunning; sawRunning=false;
+      try{ await fetch('/api/progress-ack',{method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({token:box.dataset.csrf||''})}); }catch(e){}
+      if(reloadOnce) setTimeout(()=>location.reload(),600);
+    }
   }catch(e){ setTimeout(pollProgress,1500); }
 }
 document.addEventListener('DOMContentLoaded',pollProgress);
@@ -81,9 +90,9 @@ def page(title, body):
             f"<main>{body}</main><script>{JS}</script></body></html>")
 
 
-def progress_box(progress):
+def progress_box(progress, csrf=''):
     pct = round(progress["done"] * 100 / progress["total"]) if progress["total"] else 0
-    return (f"<div id=\"progress\"><div class=\"bar\"><i style=\"width:{pct}%\"></i></div>"
+    return (f"<div id=\"progress\" data-csrf=\"{esc(csrf)}\"><div class=\"bar\"><i style=\"width:{pct}%\"></i></div>"
             f"<p class=\"ptext meta\">{esc(progress['state'])} — "
             f"{progress['done']}/{progress['total']}</p></div>")
 
@@ -95,12 +104,12 @@ def _card(model, site_price, csrf, back):
         imgs = "".join(f"<img src=\"/thumb/{quote(t)}\" alt=\"\">" for t in thumbs[:4])
         photo = (f"<a class=\"photo\" href=\"{esc(model.get('link') or '#')}\" "
                  f"target=\"_blank\" rel=\"noopener\">"
-                 f"<span class=\"thumbs\">{imgs}</span>"
+                 f"<span class=\"thumbs{' multi' if len(thumbs)>1 else ''}\">{imgs}</span>"
                  f"<span class=\"count\">صور: {len(model.get('photo_msg_ids') or [])}</span></a>")
     else:
         photo = ("<div class=\"photo\"><div class=\"noimg\">بلا صورة</div>"
                  f"<span class=\"count\">صور: {len(model.get('photo_msg_ids') or [])}</span></div>")
-    lines = "<br>".join(esc(line) for line in model.get("display") or [])
+    lines = "".join(f"<span>{esc(line)}</span>" for line in model.get("display") or [])
     incomplete = model["status"] == "review" or not model.get("prices")
     add_rule = ""
     if incomplete and not model.get("merged_id"):
@@ -119,15 +128,15 @@ def _card(model, site_price, csrf, back):
                 f"value=\"{esc(model['key'])}\"> اختيار للضم</label>")
     return (
         f"<div class=\"card\">{photo}"
-        f"<span class=\"badge {model['status']}\">{STATUS_AR[model['status']]}</span>"
+        f"<div class=\"card-head\"><span class=\"badge {model['status']}\">{STATUS_AR[model['status']]}</span>"
+        f"<span class=\"meta\">{esc(model.get('channel_name') or '')}</span></div>"
         f"<div class=\"lines\">{lines}</div>"
-        f"<div class=\"meta\">{esc(model.get('channel_name') or '')}</div>"
-        f"{pick}"
+        f"<div class=\"card-controls\">{pick}"
         f"<div class=\"site-price\"><span>سعر الموقع</span>"
         f"<input type=\"number\" inputmode=\"numeric\" name=\"price_{esc(model['key'])}\" "
-        f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div>"
-        f"<div class=\"row\">{action}</div>"
-        f"<details><summary>نص التاجر</summary><pre>{esc(model.get('caption') or '')}</pre></details>"
+        f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div></div>"
+        + (f"<div class=\"row\">{action}</div>" if action else "")
+        + f"<details><summary>نص التاجر</summary><pre>{esc(model.get('caption') or '')}</pre></details>"
         f"</div>")
 
 
@@ -155,17 +164,25 @@ def render_digest(models, folder, site_prices, csrf, progress):
         for f in ("الكل",) + FOLDERS)
     back = f"/?folder={folder}"
     return page("الموديلات",
-                f"<h2>الموديلات</h2>{progress_box(progress)}"
+                f"<h2>الموديلات</h2>{progress_box(progress, csrf)}"
                 f"<div class=\"row\">{tabs}</div>"
                 + models_grid(models, site_prices, csrf, back))
 
 
-def render_preview(channels, selected, models, site_prices, csrf, progress):
+def _days_input(days):
+    return (f"<label>عدد أيام التحديث</label>"
+            f"<input type=\"number\" name=\"days\" min=\"1\" max=\"30\" "
+            f"inputmode=\"numeric\" value=\"{esc(days)}\" style=\"max-width:140px\">"
+            f"<p class=\"meta\">يجيب كل البوستات والموديلات خلال المدة دي، "
+            f"من غير حد بعدد بوستات.</p>")
+
+
+def render_preview(channels, selected, models, site_prices, csrf, progress, days=1):
     options = "".join(
         f"<option value=\"{c.id}\" {'selected' if selected and c.id == selected.id else ''}>"
         f"{esc(c.folder)} — {esc(c.name)}</option>"
         for c in sorted(channels.values(), key=lambda c: (c.folder, c.name)))
-    body = (f"<h2>المعاينة</h2>{progress_box(progress)}"
+    body = (f"<h2>المعاينة</h2>{progress_box(progress, csrf)}"
             f"<form method=\"get\" action=\"/preview\"><label>القناة</label>"
             f"<select name=\"channel\">{options}</select>"
             f"<div class=\"row\"><button type=\"submit\">اعرض</button></div></form>")
@@ -174,15 +191,16 @@ def render_preview(channels, selected, models, site_prices, csrf, progress):
                  f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
                  f"<input type=\"hidden\" name=\"channels\" value=\"{selected.id}\">"
                  f"<input type=\"hidden\" name=\"back\" value=\"/preview?channel={selected.id}\">"
-                 f"<button type=\"submit\">حدّث القناة دي</button></form>"
+                 f"{_days_input(days)}"
+                 f"<div class=\"row\"><button type=\"submit\">حدّث القناة دي</button></div></form>"
                  f"<h2>{esc(selected.name)}</h2>"
                  + models_grid(models, site_prices, csrf,
                                f"/preview?channel={selected.id}"))
     return page("المعاينة", body)
 
 
-def render_channels(channels, access, csrf, progress):
-    parts = [f"<h2>القنوات والتحديث</h2>{progress_box(progress)}"]
+def render_channels(channels, access, csrf, progress, days=1):
+    parts = [f"<h2>القنوات والتحديث</h2>{progress_box(progress, csrf)}"]
     if access:
         ok = sum(1 for s in access["channels"].values() if s["ok"])
         parts.append(f"<p class=\"meta\">قنوات في فولدرها ويمكن الوصول لها: <b>{ok}/88</b></p>")
@@ -190,14 +208,14 @@ def render_channels(channels, access, csrf, progress):
         f"<div class=\"row\">"
         f"<form method=\"post\" action=\"/check\"><input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
         f"<button class=\"secondary\" type=\"submit\">تحقق من القنوات الـ88</button></form>"
-        f"<form method=\"post\" action=\"/refresh\"><input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-        f"<input type=\"hidden\" name=\"channels\" value=\"all\">"
-        f"<button type=\"submit\">تحديث الكل</button></form>"
         f"<form method=\"post\" action=\"/refresh-stop\"><input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
         f"<button class=\"danger\" type=\"submit\">وقف التحديث</button></form></div>")
     parts.append(f"<form method=\"post\" action=\"/refresh\">"
                  f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                 f"<div class=\"row\"><button type=\"submit\">حدّث المحدد بس</button></div>")
+                 f"{_days_input(days)}"
+                 f"<div class=\"row\">"
+                 f"<button type=\"submit\" name=\"scope\" value=\"all\">تحديث الكل</button>"
+                 f"<button type=\"submit\" name=\"scope\" value=\"selected\">حدّث المحدد بس</button></div>")
     for folder in FOLDERS:
         chans = [c for c in channels.values() if c.folder == folder]
         parts.append(f"<h2>{esc(folder)} ({len(chans)})</h2>")
@@ -223,7 +241,7 @@ def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=No
         for f in fields)
     tried = ""
     if result is not None:
-        lines = "<br>".join(esc(line) for line in result.get("display") or [])
+        lines = "".join(f"<span>{esc(line)}</span>" for line in result.get("display") or [])
         tried = (f"<div class=\"card\"><span class=\"badge {result['status']}\">"
                  f"{STATUS_AR[result['status']]}</span><div class=\"lines\">{lines}</div></div>")
     return page("أضف قاعدة",
@@ -254,9 +272,10 @@ def render_more(settings, user_rules, channels, csrf, update_msg=""):
                 f"<h2>المزيد</h2>"
                 f"<form method=\"post\" action=\"/settings\">"
                 f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                f"<label>موديلات من كل قناة عند التحديث</label>"
-                f"<input type=\"number\" name=\"models_per_channel\" min=\"1\" max=\"50\" "
-                f"value=\"{esc(settings['models_per_channel'])}\">"
+                f"<label>عدد أيام تحديث القنوات</label>"
+                f"<input type=\"number\" name=\"refresh_days\" min=\"1\" max=\"30\" "
+                f"value=\"{esc(settings.get('refresh_days', 1))}\">"
+                f"<p class=\"meta\">التحديث يجيب كل البوستات والموديلات خلال المدة دي، والحكم بعدد الأيام فقط.</p>"
                 f"<div class=\"row\"><button type=\"submit\">حفظ الإعدادات</button></div></form>"
                 f"<h2>تحديث البرنامج</h2><p class=\"meta\">الإصدار الحالي {esc(VERSION)}. "
                 f"التحديث من هنا على طول، وإعداداتك واتصالك بتيليجرام محفوظة.</p>"

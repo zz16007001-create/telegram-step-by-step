@@ -22,4 +22,7 @@ UPDATE_MANIFEST_URL = (
 # المفتاح العام للتحقق من توقيع التحديثات (المقابل الخاص عند صاحب البرنامج فقط).
 UPDATE_PUBLIC_KEY_HEX = "abb340088bbe7ec35269b7ca329ca118aeec885a5749126089d34797376904a4"
 
-DEFAULT_SETTINGS = {"models_per_channel": 20}
+# الحكم بعدد أيام التحديث فقط. أي models_per_channel محفوظة من إصدار
+# أقدم تبقى في ملف الإعدادات كما هي ولا تحكم في أي جلب.
+DEFAULT_SETTINGS = {"refresh_days": 1}
+MAX_REFRESH_DAYS = 30

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -8,7 +8,7 @@
     },
     {
       "path": "app/config.py",
-      "sha256": "619581240c9d12d27a40465c842d338cdbff9e85d59fde8c8c1763805dbd8ec0"
+      "sha256": "c16be82791acae8f9cab9cbbee7ed851a315104347b46b71dee77fb9c22ae19d"
     },
     {
       "path": "app/core/__init__.py",
@@ -44,7 +44,7 @@
     },
     {
       "path": "app/services/catalog.py",
-      "sha256": "ed288baa6011709e1d79476f28fa5dc87b9f8ce62c6d39ab777ca3cf59bb091c"
+      "sha256": "d1bcec8034b24abdf4d410631b6581cef33347bca8539989bbf0f01f65b794d7"
     },
     {
       "path": "app/services/self_update.py",
@@ -60,7 +60,7 @@
     },
     {
       "path": "app/telegram/reader.py",
-      "sha256": "daba7af7eb1e2d278861b2e7dfa07f6e4ae9841ade965a7072d7de8252ac2c86"
+      "sha256": "139467b8b904b3993c1f7a1f251a5d564403f95af15d93a417ebbeecf1e0a668"
     },
     {
       "path": "app/web/__init__.py",
@@ -72,11 +72,11 @@
     },
     {
       "path": "app/web/server.py",
-      "sha256": "eb879a81e046caad9c00f32e710588d9d6635e3db0541890602068d361a47f8d"
+      "sha256": "96e27aa4308f8316554e6b7af417548c43a6a82f89aec745b1a8e7a4d65d4f01"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "871cd7499bc699d32ac4215981a16f28e9a01310a3bab38a9c4eb91fac4ed40b"
+      "sha256": "b6e864573f37e958a14bed550da78e2579deb4cc8427c986f97653b17de9fd52"
     },
     {
       "path": "termux/install.sh",
@@ -96,12 +96,12 @@
     },
     {
       "path": "README-AR.md",
-      "sha256": "837c2ac0759dc6a4fa15bec1c49ffb47c8a6a4ee33075c9f7a56cbf220796b9c"
+      "sha256": "3c868ab72c0fcc560df752a5e2175404e8d6ebb0fa748c2bb929251cd3c76b0d"
     },
     {
       "path": "VERSION",
-      "sha256": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
+      "sha256": "fe840f52fb5578d3f77eb497115eb02c6036601c3a53e60df7995c7276baa77a"
     }
   ],
-  "signature": "dd8b3da7e19bb6dd871f2b1522b018aa2cec4ec840536806888ca157576618903e3ba1565b319b7ddd5a5be880469b06cbc42674c142ae90c36c887ebd863802"
+  "signature": "6205a0310beb176cde49715ef23f5199823f2241f40de30dcfb1be026a6018208f5e396d91b3f26e8b026dc32c98a12a73ad533974e010896c5a0444cac15d03"
 }

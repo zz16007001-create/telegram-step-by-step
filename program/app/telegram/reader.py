@@ -12,7 +12,7 @@ import asyncio
 import json
 import sys
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.config import DATA, FOLDERS, THUMBS
 from app.rules.engine import apply_rules, load_rules
@@ -91,11 +91,31 @@ def group_models(ch, msgs):
     return models
 
 
-def evaluate_models(ch, msgs, count):
-    """تجميع + تطبيق القواعد، وأحدث `count` موديل أولًا."""
+def _parse_date(value):
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def evaluate_models(ch, msgs, since=None):
+    """تجميع + تطبيق القواعد لكل موديلات المدة، الأحدث أولًا.
+
+    لا سقف بعدد بوستات أو موديلات: الحكم لحدّ `since` الزمني فقط.
+    رسائل قبل الحدّ قد تُمرَّر سياقًا لربط صور موديل كابشنه داخل المدة،
+    وموديلاتها نفسها لا تظهر.
+    """
     models = group_models(ch, msgs)
+    since = _parse_date(since) if since is not None else None
     out = []
     for model in models:
+        if since is not None:
+            when = _parse_date(model.get("date"))
+            if when is None or when < since:
+                continue
         r = apply_rules(ch, model["caption"])
         if model.get("grouping_reason") and r["status"] != "excluded":
             r["reasons"] = [model["grouping_reason"]] + r["reasons"]
@@ -107,7 +127,7 @@ def evaluate_models(ch, msgs, count):
                     "key": f"{ch.id}:{msg_id}",
                     "link": ch.post_link(msg_id) if msg_id else None,
                     "thumb_msg_id": model["photo_msg_ids"][0] if model["photo_msg_ids"] else None})
-    return list(reversed(out))[:count]
+    return list(reversed(out))
 
 
 # ---------- اتصال تيليجرام (قراءة فقط) ----------
@@ -205,7 +225,7 @@ def _thumb_choice(msg):
     return "s" if photo else None
 
 
-async def _fetch_models_async(channel_id, count):
+async def _fetch_models_async(channel_id, days):
     from app.telegram.client import get_client
     _, channels = load_rules()
     ch = channels.get(int(channel_id))
@@ -226,8 +246,17 @@ async def _fetch_models_async(channel_id, count):
                 break
         if entity is None:
             raise RuntimeError("لا وصول للقناة في محادثات الحساب")
-        limit = min(600, max(200, count * 15))
-        raw = [m async for m in client.iter_messages(entity, limit=limit)]
+        # كل بوستات المدة، بلا سقف عدد. بعد أول رسالة قبل الحدّ نأخذ
+        # سياقًا محدودًا قبلها فقط لربط صور موديل كابشنه داخل المدة.
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+        raw, context = [], 0
+        async for m in client.iter_messages(entity):
+            raw.append(m)
+            when = _parse_date(getattr(m, "date", None))
+            if when is not None and when < since:
+                context += 1
+                if context >= 100:
+                    break
         msgs = [{
             "id": m.id, "text": m.message or "",
             "grouped_id": getattr(m, "grouped_id", None),
@@ -236,7 +265,7 @@ async def _fetch_models_async(channel_id, count):
             "date": m.date.isoformat() if getattr(m, "date", None) else None,
             "_msg": m,
         } for m in reversed(raw)]
-        models = evaluate_models(ch, msgs, count)
+        models = evaluate_models(ch, msgs, since=since)
         # صورة مصغرة واحدة لكل موديل، محفوظة محليًا
         THUMBS.mkdir(parents=True, exist_ok=True)
         by_id = {m["id"]: m["_msg"] for m in msgs}
@@ -261,10 +290,14 @@ async def _fetch_models_async(channel_id, count):
         await client.disconnect()
 
 
-def fetch_models(channel_id, count=20):
-    count = max(1, min(50, int(count)))
+def fetch_models(channel_id, days=1):
+    from app.config import MAX_REFRESH_DAYS
+    try:
+        days = max(1, min(MAX_REFRESH_DAYS, int(days)))
+    except (TypeError, ValueError):
+        days = 1
     with _lock:
-        return asyncio.run(_fetch_models_async(channel_id, count))
+        return asyncio.run(_fetch_models_async(channel_id, days))
 
 
 if __name__ == "__main__":
