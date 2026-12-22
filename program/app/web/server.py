@@ -110,7 +110,8 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 if u.path == "/more":
                     _, channels = load_rules()
                     return self._send(views.render_more(
-                        catalog.settings(), user_rules.list_rules(), channels, csrf))
+                        catalog.settings(), user_rules.list_rules(), channels, csrf,
+                        ignored_texts=catalog.ignored_texts()))
                 if u.path == "/add-rule":
                     _, channels = load_rules()
                     cid = int((q.get("channel") or ["0"])[0])
@@ -186,6 +187,16 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 if u.path == "/unmerge":
                     catalog.unmerge((form.get("merge_id") or [""])[0])
                     return self._redirect(back)
+                if u.path == "/ignore-text":
+                    model = catalog.model_by_key(
+                        (form.get("ignore_key") or [""])[0])
+                    if model is None:
+                        return self._error("موديل غير موجود", 404)
+                    catalog.ignore_model_text(model)
+                    return self._redirect(back)
+                if u.path == "/unignore-text":
+                    catalog.unignore_text((form.get("entry_id") or [""])[0])
+                    return self._redirect("/more")
                 if u.path == "/add-rule":
                     _, channels = load_rules()
                     cid = int((form.get("channel") or ["0"])[0])
@@ -229,7 +240,8 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                                    "دوس «حدّث دلوقتي»")
                     return self._send(views.render_more(
                         catalog.settings(), user_rules.list_rules(), channels,
-                        login_state.csrf_token(), update_msg=message))
+                        login_state.csrf_token(), update_msg=message,
+                        ignored_texts=catalog.ignored_texts()))
                 return self._error("صفحة غير موجودة", 404)
             except Exception as e:
                 return self._error(str(e), 400)

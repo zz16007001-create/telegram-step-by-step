@@ -29,7 +29,11 @@ padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700}
 .card-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 2px 2px}
 .accepted{background:#e0f2e4;color:#146c2e}.review{background:#fff3cd;color:#8a6d00}.excluded{background:#f3d9d9;color:#8c1d1d}
-.lines{display:flex;flex-wrap:wrap;gap:0 12px;font-size:14px;line-height:1.55;font-weight:600;word-break:break-word;margin:0 2px}
+.lines{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;align-items:flex-start;font-size:14px;line-height:1.55;font-weight:600;word-break:break-word;margin:0 2px}
+.price-lines{display:flex;flex-direction:column;align-items:flex-start}
+.price-line{color:#c62828;font-weight:800}
+.code-line{margin-inline-start:auto;text-align:left}
+.size-line{margin-inline:auto}
 .meta{font-size:12px;color:#567;line-height:1.5}
 button,.btn{background:#1565c0;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;
 font-weight:700;cursor:pointer;display:inline-block;text-decoration:none}
@@ -97,6 +101,50 @@ def progress_box(progress, csrf=''):
             f"{progress['done']}/{progress['total']}</p></div>")
 
 
+def _lines_html(model):
+    """بيانات الكارت: السعر عريض أحمر أقصى يمين الكارت، والكود أقصى
+    يساره، والمقاسات بينهما. الصفحة عربية من اليمين، فأول عنصر في
+    الصف هو الأيمن وآخر عنصر بهامش تلقائي هو الأيسر."""
+    display = list(model.get("display") or [])
+    price_lines = []
+    for p in model.get("prices") or []:
+        line = p.get("display")
+        if not line:  # كاش قديم بلا سطر سعر: سطر العرض اللي فيه القيمة
+            line = next((d for d in display
+                         if str(p["value"]) in d
+                         and d != model.get("size_display")), str(p["value"]))
+        price_lines.append(line)
+    if model.get("merged_id") and display:
+        price_lines = display[:1]
+    size_line = model.get("size_display")
+    if not size_line and model.get("folder") == "احذية":
+        size_line = next((d for d in display
+                          if d not in price_lines
+                          and "Size" in d), None)
+    code_line = None
+    for line in display:
+        if line in price_lines or line == size_line:
+            continue
+        code_line = line
+        break
+    if code_line is None and model.get("code") and model.get("folder") != "دهب":
+        code_line = str(model["code"])
+    if not size_line and model.get("folder") == "احذية" and model.get("sizes"):
+        size_line = " ".join(str(x) for x in model["sizes"])
+    parts = []
+    if price_lines:
+        parts.append("<span class=\"price-lines\">" + "".join(
+            f"<span class=\"price-line\">{esc(line)}</span>"
+            for line in price_lines) + "</span>")
+    if size_line:
+        parts.append(f"<span class=\"size-line\">{esc(size_line)}</span>")
+    if code_line:
+        parts.append(f"<span class=\"code-line\">{esc(code_line)}</span>")
+    if not parts:  # موديل بلا بيانات مستخرجة: سطوره كما هي
+        parts = [f"<span>{esc(line)}</span>" for line in display]
+    return "".join(parts)
+
+
 def _card(model, site_price, csrf, back):
     thumbs = model.get("thumb_files") or (
         [model["thumb_file"]] if model.get("thumb_file") else [])
@@ -109,7 +157,7 @@ def _card(model, site_price, csrf, back):
     else:
         photo = ("<div class=\"photo\"><div class=\"noimg\">بلا صورة</div>"
                  f"<span class=\"count\">صور: {len(model.get('photo_msg_ids') or [])}</span></div>")
-    lines = "".join(f"<span>{esc(line)}</span>" for line in model.get("display") or [])
+    lines = _lines_html(model)
     incomplete = model["status"] == "review" or not model.get("prices")
     add_rule = ""
     if incomplete and not model.get("merged_id"):
@@ -123,7 +171,12 @@ def _card(model, site_price, csrf, back):
                   f"<button class=\"secondary\" type=\"submit\">فك الضم</button></form>")
         pick = ""
     else:
-        action = add_rule
+        ignore = ""
+        if (model.get("caption") or "").strip():
+            ignore = (f"<button class=\"secondary\" type=\"submit\" "
+                      f"formaction=\"/ignore-text\" name=\"ignore_key\" "
+                      f"value=\"{esc(model['key'])}\">تجاهل هذا النص</button>")
+        action = add_rule + ignore
         pick = (f"<label class=\"pick\"><input type=\"checkbox\" name=\"pick\" "
                 f"value=\"{esc(model['key'])}\"> اختيار للضم</label>")
     return (
@@ -241,7 +294,7 @@ def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=No
         for f in fields)
     tried = ""
     if result is not None:
-        lines = "".join(f"<span>{esc(line)}</span>" for line in result.get("display") or [])
+        lines = _lines_html({**result, "folder": channel.folder})
         tried = (f"<div class=\"card\"><span class=\"badge {result['status']}\">"
                  f"{STATUS_AR[result['status']]}</span><div class=\"lines\">{lines}</div></div>")
     return page("أضف قاعدة",
@@ -259,7 +312,8 @@ def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=No
                 f"<a class=\"btn secondary\" href=\"{esc(back)}\">رجوع</a></div></form>")
 
 
-def render_more(settings, user_rules, channels, csrf, update_msg=""):
+def render_more(settings, user_rules, channels, csrf, update_msg="",
+                ignored_texts=None):
     rule_rows = "".join(
         f"<div class=\"chan\"><span>{esc(channels[int(r['channel_id'])].name if int(r['channel_id']) in channels else r['channel_id'])}"
         f" — {FIELD_AR[r['field']]}: {esc(r['shape'])}</span>"
@@ -268,6 +322,14 @@ def render_more(settings, user_rules, channels, csrf, update_msg=""):
         f"<input type=\"hidden\" name=\"rule_id\" value=\"{esc(r['id'])}\">"
         f"<button class=\"danger\" type=\"submit\">حذف</button></form></div>"
         for r in user_rules) or "<p class=\"meta\">لا قواعد مضافة بعد.</p>"
+    ignored_rows = "".join(
+        f"<div class=\"chan\"><span>{esc(e.get('channel_name') or e['channel_id'])}"
+        f" — {esc(e['text'])}</span>"
+        f"<form method=\"post\" action=\"/unignore-text\">"
+        f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+        f"<input type=\"hidden\" name=\"entry_id\" value=\"{esc(e['id'])}\">"
+        f"<button class=\"secondary\" type=\"submit\">إلغاء التجاهل</button></form></div>"
+        for e in ignored_texts or []) or "<p class=\"meta\">لا نصوص متجاهلة بعد.</p>"
     return page("المزيد",
                 f"<h2>المزيد</h2>"
                 f"<form method=\"post\" action=\"/settings\">"
@@ -287,4 +349,5 @@ def render_more(settings, user_rules, channels, csrf, update_msg=""):
                 f"<form method=\"post\" action=\"/update-apply\">"
                 f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
                 f"<button type=\"submit\">حدّث دلوقتي</button></form></div>"
-                f"<h2>قواعدي المضافة</h2>{rule_rows}")
+                f"<h2>قواعدي المضافة</h2>{rule_rows}"
+                f"<h2>النصوص المتجاهلة</h2>{ignored_rows}")

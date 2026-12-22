@@ -3,15 +3,17 @@
 كل حالة صاحب البرنامج في data/ عبر مكتبة التخزين المشتركة، فتبقى
 بعد أي تحديث للبرنامج: الإعدادات، أسعار الموقع، الضم، وكاش الموديلات.
 """
+import re
 import threading
 import time
 
 from app.config import DATA, DEFAULT_SETTINGS, MAX_REFRESH_DAYS
 from app.core.storage import JsonStore
-from app.rules.engine import load_rules
+from app.rules.engine import load_rules, normalize_gold
 
 SETTINGS = JsonStore(DATA / "settings.json", DEFAULT_SETTINGS)
-STATE = JsonStore(DATA / "state.json", {"site_prices": {}, "merges": []})
+STATE = JsonStore(DATA / "state.json",
+                  {"site_prices": {}, "merges": [], "ignored_texts": []})
 CACHE = JsonStore(DATA / "catalog.json", {})
 
 
@@ -107,15 +109,78 @@ class RefreshJob:
 JOB = RefreshJob()
 
 
+# ---------- نصوص متجاهلة باختيار صاحب البرنامج ----------
+
+def normalize_ignored_text(text):
+    """صورة موحدة للنص المتجاهل: بلا تشكيل أو رموز أو فراغات زائدة،
+    فيُتجاهل النص نفسه ولو اختلفت الزخرفة حوله."""
+    t = normalize_gold(text or "")
+    t = re.sub(r"[^\w\s]", " ", t, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def ignored_texts():
+    return STATE.read().get("ignored_texts", [])
+
+
+def ignore_model_text(model):
+    """يسجل نص التاجر متجاهلًا عند قناته وحدها، فلا يظهر بعد كده."""
+    text = (model.get("caption") or "").strip()
+    normalized = normalize_ignored_text(text)
+    if not normalized:
+        raise ValueError("الموديل بلا نص تاجر يمكن تجاهله")
+    channel_id = int(model["channel_id"])
+    existing = [e for e in ignored_texts()
+                if int(e["channel_id"]) == channel_id
+                and e.get("normalized") == normalized]
+    if existing:
+        return existing[0]
+    entry = {"id": f"ignore_{int(time.time() * 1000)}",
+             "channel_id": channel_id,
+             "channel_name": model.get("channel_name") or "",
+             "text": text, "normalized": normalized}
+    STATE.update(lambda s: {**s, "ignored_texts":
+                            s.get("ignored_texts", []) + [entry]})
+    return entry
+
+
+def unignore_text(entry_id):
+    before = ignored_texts()
+    after = [e for e in before if e["id"] != entry_id]
+    if len(after) == len(before):
+        return False
+    STATE.update(lambda s: {**s, "ignored_texts": after})
+    return True
+
+
+def _is_ignored(model, ignored):
+    return (int(model.get("channel_id") or 0),
+            normalize_ignored_text(model.get("caption"))) in ignored
+
+
+def model_by_key(key):
+    """موديل من الكاش الخام بمفتاحه، حتى لو كان نصه متجاهلًا."""
+    for entry in CACHE.read().values():
+        for model in entry.get("models", []):
+            if model.get("key") == key:
+                return model
+    return None
+
+
 def cached_models(folder=None, channel_id=None):
-    """موديلات الكاش: قناة واحدة للمعاينة، أو الكل/فولدر لصفحة الموديلات."""
+    """موديلات الكاش: قناة واحدة للمعاينة، أو الكل/فولدر لصفحة الموديلات.
+    النصوص اللي علّم عليها صاحب البرنامج للتجاهل لا تظهر."""
     cache = CACHE.read()
+    ignored = {(int(e["channel_id"]), e.get("normalized"))
+               for e in ignored_texts()}
     out = []
     for cid, entry in cache.items():
         if channel_id is not None and int(cid) != int(channel_id):
             continue
         for model in entry.get("models", []):
             if folder and model.get("folder") != folder:
+                continue
+            if _is_ignored(model, ignored):
                 continue
             out.append(model)
     out.sort(key=lambda m: m.get("date") or "", reverse=True)
