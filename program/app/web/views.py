@@ -6,6 +6,7 @@
 للموديل المراجعة أو الناقص. الدهب سعر فقط بلا كود ولا مقاسات.
 """
 import html
+from datetime import datetime
 from urllib.parse import quote
 
 from app.config import (BAG_CATS, COLOUR_HEX, FOLDERS, GOLD_CATS,
@@ -148,28 +149,49 @@ function toast(msg){
   t.textContent=msg; t.style.display='block';
   clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3500);
 }
+function inputScope(i){
+  // نطاق الخانة هو موديلها نفسه: مفتاح الكارت اللي هي فيه، فخانات
+  // الاسم/الكود/السعر/المقاسات بنفس الاسم في كروت مختلفة لا
+  // تخلط قيمها ببعضها أبدًا مهما اتغير ترتيب الكروت أو عددها.
+  const card=i.closest('[data-key]');
+  if(card) return card.dataset.key;
+  const form=i.closest('form');
+  const key=form?form.querySelector('input[name=key]'):null;
+  return key?key.value:'page';
+}
+document.addEventListener('input',(e)=>{
+  if(e.target.matches&&e.target.matches('main input[name]'))
+    e.target.dataset.dirty='1';
+},true);
 function captureInputs(){
-  // المفتاح بالاسم وترتيب ظهوره، فخانات بنفس الاسم في كروت مختلفة
-  // (الاسم/الكود/السعر في المراجعة) لا تخلط قيمها ببعضها.
+  // اللي اتعدل بيد صاحب البرنامج بس هو اللي يتحفظ عبر التحديث؛
+  // غير المعدل ييجي طازج من الخادم ببيانات موديله المستخرجة،
+  // فلا قيمة قديمة تغطي اسمًا أو كودًا أو مقاسات وصلت بعدين.
   const vals={}, checks={}, seen={};
   document.querySelectorAll('main input[name]').forEach(i=>{
-    const n=(seen[i.name]=(seen[i.name]||0)+1);
+    if(!i.dataset.dirty) return;
+    const scope=inputScope(i);
+    const n=(seen[scope+'|'+i.name]=(seen[scope+'|'+i.name]||0)+1);
     if(i.type==='checkbox'||i.type==='radio')
-      checks[i.name+'|'+i.value]=i.checked;
+      checks[scope+'|'+i.name+'|'+i.value]=i.checked;
     else if(i.type!=='hidden'&&i.type!=='password')
-      vals[i.name+'#'+n]=i.value;
+      vals[scope+'|'+i.name+'#'+n]=i.value;
   });
   return {vals,checks};
 }
 function restoreInputs(cap){
   const seen={};
   document.querySelectorAll('main input[name]').forEach(i=>{
-    const n=(seen[i.name]=(seen[i.name]||0)+1);
+    const scope=inputScope(i);
+    const n=(seen[scope+'|'+i.name]=(seen[scope+'|'+i.name]||0)+1);
     if(i.type==='checkbox'||i.type==='radio'){
-      const k=i.name+'|'+i.value; if(k in cap.checks) i.checked=cap.checks[k];
+      const k=scope+'|'+i.name+'|'+i.value;
+      if(k in cap.checks){ i.checked=cap.checks[k]; i.dataset.dirty='1'; }
     } else if(i.type!=='hidden'&&i.type!=='password'
-              && (i.name+'#'+n) in cap.vals
-              && document.activeElement!==i) i.value=cap.vals[i.name+'#'+n];
+              && (scope+'|'+i.name+'#'+n) in cap.vals
+              && document.activeElement!==i){
+      i.value=cap.vals[scope+'|'+i.name+'#'+n]; i.dataset.dirty='1';
+    }
   });
 }
 async function swapMain(url){
@@ -598,7 +620,7 @@ def _card(model, site_price, back):
 
 
 def models_grid(models, site_prices, csrf, back,
-                show_prices=True, form_id='models-form'):
+                show_prices=True, form_id='models-form', empty_text=None):
     """شبكة كارتين جنب بعض داخل نموذج واحد. الضم مخفي في قائمة
     بالضغط. حفظ أسعار الموقع في digest بس، وخلصت في شريطه الثابت؛
     المعاينة بلا خلصت وبلا حفظ أسعار."""
@@ -619,7 +641,7 @@ def models_grid(models, site_prices, csrf, back,
     action_row = (f"<div class=\"action-row\">{merge_menu}{prices_btn}</div>"
                   if merge_menu or prices_btn else "")
     empty = ("" if models else
-             "<p class=\"meta\">لا موديلات هنا — حدّث من المعاينة.</p>")
+             f"<p class=\"meta\">{esc(empty_text or 'لا موديلات هنا.')}</p>")
     return (
         f"<form id=\"{esc(form_id)}\" method=\"post\" action=\"/models-action\">"
         f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
@@ -627,7 +649,34 @@ def models_grid(models, site_prices, csrf, back,
         f"{action_row}{empty}<div class=\"grid\">{cards}</div></form>")
 
 
-def render_digest(models, folder, site_prices, csrf, progress):
+def _batch_label(batch, queue=0, next_at=None):
+    """سطر دفعة digest: ميعادها ونطاق بوستاتها، واللي وراها،
+    والميعاد الجاي لو ما فيش دفعة دلوقتي."""
+    def fmt(value):
+        try:
+            when = datetime.fromisoformat(str(value))
+        except (TypeError, ValueError):
+            return str(value or "")
+        hour = when.hour % 12 or 12
+        suffix = "صباحًا" if when.hour < 12 else "عصرًا" if when.hour < 18 else "مساءً"
+        return f"{hour} {suffix} {when:%d/%m}"
+    if not batch:
+        return (f"<p class=\"meta\">لا دفعة دلوقتي — الدفعة الجاية "
+                f"{esc(fmt(next_at))}.</p>")
+    label = (f"دفعة {fmt(batch.get('window_end'))} — بوستات من "
+             f"{fmt(batch.get('window_start'))} لحد "
+             f"{fmt(batch.get('window_end'))}")
+    if not batch.get("fetched_at"):
+        label += " — بتتجاب دلوقتي"
+    if batch.get("errors"):
+        label += f" — {len(batch['errors'])} قناة وقعت في الجلب"
+    if queue:
+        label += f" — ووراها {queue} دفعة في الطابور"
+    return f"<p class=\"meta\">{esc(label)}</p>"
+
+
+def render_digest(models, folder, site_prices, csrf, progress,
+                  batch=None, queue=0, next_at=None):
     if folder not in FOLDERS:
         folder = FOLDERS[0]
     tabs = "".join(
@@ -637,9 +686,13 @@ def render_digest(models, folder, site_prices, csrf, progress):
     sticky = (f"<div class=\"sticky-bar\">{tabs}"
               f"<button class=\"finish-btn\" type=\"submit\" form=\"models-form\" "
               f"name=\"action\" value=\"finish\">خلصت</button></div>")
+    empty = ("الدفعة بتتجاب دلوقتي…" if batch and not batch.get("fetched_at")
+             else "لا موديلات في الدفعة دي في القسم ده.")
     return page("digest",
-                f"{progress_box(progress, csrf, back)}{sticky}"
-                + models_grid(models, site_prices, csrf, back))
+                f"{progress_box(progress, csrf, back)}"
+                f"{_batch_label(batch, queue, next_at)}{sticky}"
+                + models_grid(models, site_prices, csrf, back,
+                              empty_text=empty))
 
 
 def render_preview(channels, selected, models_by_channel, site_prices,
@@ -934,7 +987,7 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
                 for n in range(37, 44)) + "</div>")
         probs = problems_fn(item)
         parts.append(
-            f"<form method=\"post\" action=\"/review-approve\" class=\"rev-card\">"
+            f"<form method=\"post\" action=\"/review-approve\" class=\"rev-card\" data-key=\"{key}\">"
             f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
             f"<input type=\"hidden\" name=\"key\" value=\"{key}\">"
             f"<div class=\"rev-head\"><div class=\"rev-name-row\">"

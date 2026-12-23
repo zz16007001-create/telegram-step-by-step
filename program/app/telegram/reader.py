@@ -101,20 +101,23 @@ def _parse_date(value):
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
-def evaluate_models(ch, msgs, since=None):
+def evaluate_models(ch, msgs, since=None, until=None):
     """تجميع + تطبيق القواعد لكل موديلات المدة، الأحدث أولًا.
 
-    لا سقف بعدد بوستات أو موديلات: الحكم لحدّ `since` الزمني فقط.
-    رسائل قبل الحدّ قد تُمرَّر سياقًا لربط صور موديل كابشنه داخل المدة،
-    وموديلاتها نفسها لا تظهر.
+    لا سقف بعدد بوستات أو موديلات: الحكم للنطاق الزمني فقط،
+    من `since` شاملًا إلى `until` غير شامل، فلا يتكرر بوست على
+    حدّ دفعتين. رسائل قبل الحدّ قد تُمرَّر سياقًا لربط صور موديل
+    كابشنه داخل المدة، وموديلاتها نفسها لا تظهر.
     """
     models = group_models(ch, msgs)
     since = _parse_date(since) if since is not None else None
+    until = _parse_date(until) if until is not None else None
     out = []
     for model in models:
-        if since is not None:
+        if since is not None or until is not None:
             when = _parse_date(model.get("date"))
-            if when is None or when < since:
+            if when is None or (since is not None and when < since) or \
+                    (until is not None and when >= until):
                 continue
         r = apply_rules(ch, model["caption"])
         if model.get("grouping_reason") and r["status"] != "excluded":
@@ -267,7 +270,7 @@ def _shrink_thumb(path, max_px=THUMB_MAX_PX):
     return dim is not None and dim <= max_px
 
 
-async def _fetch_models_async(channel_id, days):
+async def _fetch_models_async(channel_id, since, until=None):
     from app.telegram.client import get_client
     _, channels = load_rules()
     ch = channels.get(int(channel_id))
@@ -288,11 +291,14 @@ async def _fetch_models_async(channel_id, days):
                 break
         if entity is None:
             raise RuntimeError("لا وصول للقناة في محادثات الحساب")
-        # كل بوستات المدة، بلا سقف عدد. بعد أول رسالة قبل الحدّ نأخذ
-        # سياقًا محدودًا قبلها فقط لربط صور موديل كابشنه داخل المدة.
-        since = datetime.now(timezone.utc) - timedelta(days=days)
+        # كل بوستات النطاق، بلا سقف عدد. نبدأ من حدّ النهاية إن وُجد
+        # (دفعة digest) فلا يدخل بوست بعد ميعادها، وبعد أول رسالة قبل
+        # حدّ البداية نأخذ سياقًا محدودًا لربط صور موديل داخل النطاق.
+        since = _parse_date(since)
+        until = _parse_date(until) if until is not None else None
         raw, context = [], 0
-        async for m in client.iter_messages(entity):
+        async for m in client.iter_messages(
+                entity, offset_date=until):
             raw.append(m)
             when = _parse_date(getattr(m, "date", None))
             if when is not None and when < since:
@@ -307,7 +313,7 @@ async def _fetch_models_async(channel_id, days):
             "date": m.date.isoformat() if getattr(m, "date", None) else None,
             "_msg": m,
         } for m in reversed(raw)]
-        models = evaluate_models(ch, msgs, since=since)
+        models = evaluate_models(ch, msgs, since=since, until=until)
         # صورة مصغرة واحدة لكل موديل، محفوظة محليًا
         THUMBS.mkdir(parents=True, exist_ok=True)
         by_id = {m["id"]: m["_msg"] for m in msgs}
@@ -338,13 +344,21 @@ async def _fetch_models_async(channel_id, days):
 
 
 def fetch_models(channel_id, days=1):
+    """معاينة: آخر عدد أيام من دلوقتي."""
     from app.config import MAX_REFRESH_DAYS
     try:
         days = max(1, min(MAX_REFRESH_DAYS, int(days)))
     except (TypeError, ValueError):
         days = 1
+    since = datetime.now(timezone.utc) - timedelta(days=days)
     with _lock:
-        return asyncio.run(_fetch_models_async(channel_id, days))
+        return asyncio.run(_fetch_models_async(channel_id, since))
+
+
+def fetch_window(channel_id, since, until):
+    """digest: نطاق دفعة محدد بس، من ميعاد لميعاد."""
+    with _lock:
+        return asyncio.run(_fetch_models_async(channel_id, since, until))
 
 
 async def _fetch_originals_async(model):

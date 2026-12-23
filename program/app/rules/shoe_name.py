@@ -1,6 +1,6 @@
 """قواعد اسم موديل الأحذية من وصف التاجر — طبقة أولى قبل الذكاء.
 
-مبنية على تحليل آخر 50 وصفًا في كل قناة أحذية (23 ديسمبر 2026،
+مبنية على تحليل آخر 50 ثم آخر 100 وصف في كل قناة أحذية (23 ديسمبر 2026،
 ملف قواعد-اسم-الموديل-قنوات-الاحذية). كل قاعدة مربوطة بمعرف
 قناتها وممنوع تعميمها؛ الفشل يرجع None فيروح الاسم للذكاء من
 الصورة، والقاعدة لا تخترع اسمًا أبدًا. الاسم الصالح = نوع + مميّز
@@ -12,7 +12,7 @@ import re
 
 # أنواع الحذاء كما تكتبها القنوات (بصيغها المختلفة)
 TYPES = ("هاف بوت", "ميني بوط", "ميني بوت", "بوط طويل", "فوت وير",
-         "هاف", "هاڤ", "بوط", "بوت", "كوتشي", "كوتش", "صابوه", "سابوه",
+         "هاف", "هاڤ", "بوط", "بوت", "كوتشي", "كوتش", "صابوه", "سابوه", "سابو",
          "صابو", "شوز", "بلارينا", "هيلز", "هليز", "كونفرس", "اسنكيرز",
          "اسنيكرز", "سنيكرز", "سنيكر", "اسكتشر", "سكتشر", "سكتشرز",
          "سكيتشر", "سيفتي", "فانس", "سليبر", "كروكس", "اجز", "أجز",
@@ -30,13 +30,18 @@ DISTINCTIVE = (
     "كورتي", "شلبي", "نحله", "نحلة", "تايجر", "مربعات", "منقوش",
     "منفوخ", "كروازيه", "ورد", "بومه", "راننج", "رانينج", "سامبا",
     "اطفالي", "بناتي", "رجالي", "شتوي", "ميني", "طويل", "اكسسوار",
-    "الماظ", "دهبي", "مطبطن", "خروج", "ناعم", "دافي", "٢ سير", "2 استك", "بيتلبس")
+    "الماظ", "دهبي", "مطبطن", "خروج", "ناعم", "دافي", "٢ سير", "2 استك", "بيتلبس",
+    "بيتي", "ايفا", "ايڤا", "رابر", "ستراس", "استرس", "اسكوتش", "سكوتش",
+    "شرشيب", "ڤيرنيه", "فيرنيه", "لولي", "مضلع", "عباد الشمس", "فراشه",
+    "فراشة", "راس السنه", "dog", "كعب", "رفيع", "عريض", "جدل",
+    "كيتي", "تيكني", "كالار", "چينز", "بناتى")
 # براندات كما تظهر في القنوات
 BRANDS = ("nike", "adidas", "zara", "ugg", "ysl", "yls", "lv", "puma",
           "alo", "lacoste", "miu miu", "miumiu", "birken", "shein",
           "christian dior", "texas", "reebok", "gucci", "samba",
           "new balance", "air force", "campus", "super star", "اديداس",
-          "نايك")
+          "نايك", "converse", "guess", "chanel", "loewe", "adides",
+          "سان لوران", "فلانتينو")
 # كلمات مدح/تسويق تُحذف ولا تصنع اسمًا
 PRAISE = (
     "خطيررررر", "خطيرررر", "خطيررر", "خطيرر", "خطير", "ترندي",
@@ -53,7 +58,10 @@ PRAISE = (
     "لعشاق", "التميز", "محبي", "حكاية", "يخطفك", "هيكسر", "الدنيا",
     "سهل", "التنسيق", "قالب", "مظبوط", "تكرار", "تكرارر", "تكراررر",
     "تكرارررر", "تكراررررر", "new", "collection", "winter", "wintre",
-    "colletion", "lady", "ماركات", "ومميز", "ريشهه", "ريشة")
+    "colletion", "lady", "ماركات", "ومميز", "ريشهه", "ريشة", "مكسر", "الي", "معانا",
+    "كل سيزون", "احدث اشكال الموضه", "الأصلي", "الاصلي", "وصلت",
+    "بسعرررر", "بسعر", "متريال", "ماتريال", "غير المنتشر", "جدًا",
+    "بسيطه", "لوك", "الأنظار", "خامة", "خامات", "ممتازة", "ممتازه")
 # عناوين تُتخطى قبل سطر الاسم
 TITLES = ("new collection", "winter collection", "new wintre",
           "for dreamers", "trend", "تريند", "التريند", "محبي التميز",
@@ -81,6 +89,8 @@ def _clean_line(line):
     line = re.sub(r"\b(19|20)\d{2}\b", " ", line)      # سنة الموسم
     line = re.sub(r"\b\d+\s*(ج|جنيه|سم)?\b", lambda m: m.group(0)
                   if m.group(1) == "سم" else " ", line)
+    line = re.sub(r"(?<!\w)ال(شوز|أجز|اجز|كوتشي|هاف|بوت|سليبر|صابوه)(?!\w)",
+                  r"\1", line)
     for old, new in NORMALIZE:
         line = re.sub(re.escape(old), new, line, flags=re.I)
     return re.sub(r"\s+", " ", line).strip()
@@ -103,6 +113,9 @@ PRAISE_PHRASES = ("احدث موديلات الشتاء", "احدث موديلا
 
 def _strip_praise(text):
     low = text.lower()
+    for brand in ("new balance", "air force", "super star", "miu miu",
+                  "christian dior", "birken stock", "سان لوران"):
+        low = low.replace(brand, brand.replace(" ", "_"))
     for phrase in PRAISE_PHRASES:
         low = low.replace(phrase, " ")
     for word in sorted(PRAISE, key=len, reverse=True):
@@ -115,7 +128,7 @@ def _strip_praise(text):
     low = re.sub(r"\s+", " ", low).strip(" -")
     # ذيل روابط بلا معنى بعد حذف المدح
     low = re.sub(r"(\s+(و|في|ف|من|ع|على|مع|جدا|اوي|قوي))+$", "", low)
-    return low.strip()
+    return low.replace("_", " ").strip()
 
 
 def _has_type(text):
@@ -139,7 +152,13 @@ def _acceptable(name):
         return False
     if _has_distinctive(name):
         return True
-    return name.strip().lower() in ("كونفرس", "فانس", "كروكس")
+    low = name.strip().lower()
+    if low in ("كونفرس", "فانس", "كروكس", "سكتشر", "اسكتشر",
+               "سكيتشر", "كلوجز", "لكلوك", "اجز", "أجز"):
+        return True
+    # اسنيكرز هاف: هاف مميّز، أما هاف بوت فنوع واحد لا يكفي وحده
+    return bool(re.search(r"(?<!\w)هاف(?!\s+(بوت|بوط))(?!\w)", low)
+                and not low.startswith("هاف"))
 
 
 def _core(cleaned):
@@ -175,12 +194,16 @@ def _is_title(line):
     low = _clean_line(line).lower()
     if not low:
         return True
+    if _has_type(low):
+        return False  # سطر فيه نوع حذاء سطر اسم، مش عنوان مهما بدأ
     return any(low.startswith(t) or low == t for t in TITLES)
 
 
-def _name_from_lines(lines, max_lines=4):
-    """أول سطر فيه نوع، منظفًا من المدح، مع ضم تفصيلة السطر التالي
-    إن نقص الاسم، وضم براند سطر مجاور إن كان وحده."""
+def _name_from_lines(lines, max_lines=6):
+    """أول اسم صالح في الأسطر الأولى: سطر نوع عام لا يوقف البحث،
+    اللي بعده قد يحمل الاسم الحقيقي (صابوه طبي بعد عنوان عام،
+    سليبر ورده بعد سليبر الكريسماس). تفصيلة السطر التالي تُضم إن
+    نقص المميّز، وبراند سطر مجاور يُضم لنوع السطر التالي."""
     for i, raw in enumerate(lines[:max_lines]):
         if _is_title(raw):
             continue
@@ -193,7 +216,6 @@ def _name_from_lines(lines, max_lines=4):
             core = _core(cleaned)
             if core:
                 return core
-            # نقص المميّز: تفصيلة في السطر التالي تُضم إن وُجدت
             for nxt in lines[i + 1:i + 3]:
                 if DATA_LINE.match(nxt) or _is_title(nxt):
                     continue
@@ -202,9 +224,15 @@ def _name_from_lines(lines, max_lines=4):
                     joined = f"{cleaned} {extra}"
                     if _acceptable(joined):
                         return joined
+                    # سطر وصف طويل: المميّزات منه بس تُضم للنوع
+                    marks = [t for t in extra.split()
+                             if any(d in t.lower() for d in DISTINCTIVE)]
+                    if marks:
+                        joined = f"{cleaned} {' '.join(marks[:2])}"
+                        if _acceptable(joined):
+                            return joined
                 break
-            return None  # نوع وحده/عام: للذكاء من الصورة
-        # براند وحده في سطر: يُضم لنوع السطر التالي إن وُجد (JESSY/BRAVO)
+            continue  # نوع عام: كمّل بحث، والفشل الكلي للذكاء
         if _has_distinctive(cleaned) and i + 1 < len(lines):
             nxt = _strip_praise(_clean_line(lines[i + 1]))
             if _has_type(nxt):
@@ -222,22 +250,7 @@ def _girly(caption):
             or "أطفالي" in low:
         return None
     lines = [l.strip() for l in (caption or "").splitlines() if l.strip()]
-    for i, raw in enumerate(lines):
-        cleaned = _strip_praise(_clean_line(raw))
-        if _has_type(cleaned):
-            if _acceptable(cleaned):
-                return cleaned
-            core = _core(cleaned)
-            if core:
-                return core
-            for nxt in lines[i + 1:i + 3]:
-                extra = _strip_praise(_clean_line(nxt))
-                if extra and _has_distinctive(extra):
-                    joined = f"{cleaned} {extra}"
-                    if _acceptable(joined):
-                        return joined
-            return None
-    return None
+    return _name_from_lines(lines, max_lines=6)
 
 
 def _fatima(caption):
@@ -248,6 +261,9 @@ def _fatima(caption):
     text = re.sub(r"([؀-ۿ])([A-Za-z])", r"\1 \2", caption or "")
     text = re.sub(r"([A-Za-z])([؀-ۿ])", r"\1 \2", text)
     lines = _candidate_lines(text)
+    found = _name_from_lines(lines, max_lines=6)
+    if found:
+        return found
     best, best_score = None, 0
     for raw in lines[:3]:
         if _is_title(raw):
@@ -305,7 +321,7 @@ def _jessy(caption):
     return None
 
 
-# معرف القناة ← قاعدتها. Yoozi وRose لا اسم في الوصف أصلًا: ذكاء حتمًا.
+# معرف القناة ← قاعدتها. آخر 100 أظهرت أسماء عند Rose وYoozi أيضًا.
 _RULES = {
     1271757778: lambda c: _name_from_lines(_candidate_lines(c)),  # BRAVO
     1468967426: lambda c: _name_from_lines(_candidate_lines(c)),  # PRADA
@@ -318,8 +334,8 @@ _RULES = {
     1457815719: lambda c: _name_from_lines(_candidate_lines(c)),  # SHOEZK
     1426191907: _fatima,
     2295499153: _kiki,
-    1689562706: lambda c: None,   # Yoozi: «حريمي» فقط
-    1204183785: lambda c: None,   # Rose: السعر فقط
+    1689562706: lambda c: _name_from_lines(_candidate_lines(c)),  # Yoozi
+    1204183785: lambda c: _name_from_lines(_candidate_lines(c)),  # Rose
 }
 
 

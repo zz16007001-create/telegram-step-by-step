@@ -1,5 +1,5 @@
 {
-  "version": "2.2.3",
+  "version": "2.2.5",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -44,7 +44,7 @@
     },
     {
       "path": "app/rules/shoe_name.py",
-      "sha256": "5ad4221e5de401d155ba629c782c3878ad92b23ace4bbabecffdbeef48264f19"
+      "sha256": "d261690c6e8dc091820b74857381d7b680e1d2fea55dfe5832545070a2173d0e"
     },
     {
       "path": "app/rules/user_rules.py",
@@ -56,7 +56,7 @@
     },
     {
       "path": "app/services/catalog.py",
-      "sha256": "2bc5acec64d6d00f545392543b6af06454c34ab23c4cae84d0c7ef39b927853d"
+      "sha256": "37fc9c761d61d057513ccb8a36a594fd6bfa2772db60904c72e078e45e1250d8"
     },
     {
       "path": "app/services/selection.py",
@@ -80,7 +80,7 @@
     },
     {
       "path": "app/telegram/reader.py",
-      "sha256": "539149b545eb7025d49e3487c6eacf3b11417e5c16ddb065dab5ea12fff1beea"
+      "sha256": "982b0a8abc4a0e4be1175cc5e0d7616224c6c06285d8491b14670439a9bf564b"
     },
     {
       "path": "app/web/__init__.py",
@@ -96,11 +96,11 @@
     },
     {
       "path": "app/web/server.py",
-      "sha256": "9891538569ed0fc39cffbdbe13f0833a63849599e9d348523514ce67cf979527"
+      "sha256": "8e755ab75f08806033acd2266b97767773a0df570463d24be05cd55f8ce0b07a"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "a76f6651bafef2472bb1b55702bb603a4c0debfe1775b5f4e92092dc634d8d76"
+      "sha256": "c1ea0a66784fda275c7a4aa8b5a242f86989ea4dedec019fb9ac91a5b3ae3c96"
     },
     {
       "path": "termux/install.sh",
@@ -120,12 +120,12 @@
     },
     {
       "path": "README-AR.md",
-      "sha256": "95b8a6ad8daf2c62f8a8e9a5d44cb0a4eaa23313cf44df2025ced8a80ae5f55d"
+      "sha256": "69b214173aa8bb3ba5c159232a3f4466179b639fdcc14bfa6fbc271af74a35d8"
     },
     {
       "path": "VERSION",
-      "sha256": "4d66ce434c5ffb80f286227e918f77e14a9bc80e7bcc445353c02d484c33b699"
+      "sha256": "f56c797a25f16ade37ae22d56124b085d6bc58d05cc9f73d2075f474c170204b"
     }
   ],
-  "signature": "a06beb95a58266e76fd15177eebff08c70e302a7ea06e82cba9396809526b20913777a976ffe26e05a4d1507f7f2b51ac4cdebbbdbc69913f1ee4d135c3a0b01"
+  "signature": "1269657e5314061282534f1bdb84505dc9bfc0cfdb875054ba61a6396cdd89b59a2c3cb6f622bcc24560918bf58984dc864afb34461cda68cb5858860450740f"
 }

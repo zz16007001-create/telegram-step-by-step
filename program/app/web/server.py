@@ -114,13 +114,22 @@ def make_handler(login_state, job=None,
                     folder = (q.get("folder") or ["احذية"])[0]
                     if folder not in ("احذية", "شنط", "دهب"):
                         folder = "احذية"
+                    # digest دفعات بمواعيدها: فتحها يجهز المستحقة
+                    # ويبدأ جلبها، والمعاينة لا تدخل فيها أبدًا
+                    catalog.ensure_digest(job=job)
                     models = catalog.apply_merges(catalog.digest_models(
                         folder=folder))
                     chosen = selection.selected_keys()
                     for m in models:
                         m["selected"] = m["key"] in chosen
+                    progress = {**job.progress,
+                                "last_update":
+                                    catalog.digest_last_updated_at()}
                     return self._send(views.render_digest(
-                        models, folder, catalog.site_prices(), csrf, job.progress))
+                        models, folder, catalog.site_prices(), csrf,
+                        progress, batch=catalog.current_digest_batch(),
+                        queue=catalog.digest_queue_count(),
+                        next_at=catalog.digest_boundaries()[2].isoformat()))
                 if u.path == "/preview":
                     _, channels = load_rules()
                     ids = [int(v) for v in q.get("channel") or []
@@ -134,9 +143,11 @@ def make_handler(login_state, job=None,
                         for m in models:
                             m["selected"] = m["key"] in chosen
                         by_channel[channel.id] = models
+                    progress = {**job.progress,
+                                "last_update": catalog.last_updated_at()}
                     return self._send(views.render_preview(
                         channels, selected, by_channel,
-                        catalog.site_prices(), csrf, job.progress,
+                        catalog.site_prices(), csrf, progress,
                         days=catalog.settings()["refresh_days"]))
                 if u.path == "/upload-status":
                     return self._send(views.render_upload_status(
@@ -201,7 +212,10 @@ def make_handler(login_state, job=None,
                     return self._send("غير موجود", 404, "text/plain; charset=utf-8")
                 if u.path == "/api/progress":
                     progress = {**job.progress,
-                                "last_update": catalog.last_updated_at()}
+                                "last_update":
+                                    catalog.digest_last_updated_at()
+                                    if job.progress.get("kind") == "digest"
+                                    else catalog.last_updated_at()}
                     return self._send(json.dumps(progress, ensure_ascii=False),
                                       ctype="application/json; charset=utf-8")
                 if u.path.startswith("/thumb/"):
@@ -278,7 +292,12 @@ def make_handler(login_state, job=None,
                         catalog.save_site_prices(
                             {k[6:]: v[0] for k, v in form.items()
                              if k.startswith("price_")})
+                        current = catalog.current_digest_batch()
                         catalog.clear_digest()
+                        if (current and job.progress.get("kind") == "digest"
+                                and job.progress.get("batch_id")
+                                == current["id"]):
+                            job.stop()  # خلصت أثناء جلبها: وقف جلبها
                         selection.WORKER.wake()
                         return self._redirect("/review")
                     elif action == "prices":
@@ -428,6 +447,7 @@ def make_handler(login_state, job=None,
 
 
 def serve(port=PORT):
+    catalog.start_digest_scheduler()
     login_state = LoginState(port=port)
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(login_state))
     print(f"البرنامج يعمل على http://127.0.0.1:{port}")

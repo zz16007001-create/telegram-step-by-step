@@ -1,11 +1,16 @@
-"""خدمة الموديلات: تحديث القنوات بتقدم ووقف، كاش، ضم/فك، أسعار الموقع.
+"""خدمة الموديلات: معاينة وdigest منفصلين تمامًا، ضم/فك، أسعار الموقع.
 
-كل حالة صاحب البرنامج في data/ عبر مكتبة التخزين المشتركة، فتبقى
-بعد أي تحديث للبرنامج: الإعدادات، أسعار الموقع، الضم، وكاش الموديلات.
+المعاينة كاشها catalog.json وتتحدث يدويًا بعدد أيام. وdigest دفعات
+بمواعيدها 10 صباحًا و4 عصرًا بتوقيت القاهرة، كل دفعة نطاقها من
+الميعاد اللي قبلها لميعادها، وكاشها digest.json وحده؛ تحديث قناة
+من المعاينة لا يدخل digest أبدًا. كل حالة صاحب البرنامج في data/
+عبر مكتبة التخزين المشتركة، فتبقى بعد أي تحديث للبرنامج.
 """
 import re
 import threading
 import time
+from datetime import datetime, time as day_time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from app.config import DATA, DEFAULT_SETTINGS, MAX_REFRESH_DAYS
 from app.core.storage import JsonStore
@@ -15,7 +20,11 @@ SETTINGS = JsonStore(DATA / "settings.json", DEFAULT_SETTINGS)
 STATE = JsonStore(DATA / "state.json",
                   {"site_prices": {}, "merges": [], "ignored_texts": [],
                    "digest_cleared_keys": []})
-CACHE = JsonStore(DATA / "catalog.json", {})
+CACHE = JsonStore(DATA / "catalog.json", {})  # المعاينة فقط
+DIGEST = JsonStore(DATA / "digest.json",
+                   {"batches": [], "last_boundary": None})
+CAIRO = ZoneInfo("Africa/Cairo")
+DIGEST_HOURS = (10, 16)  # 10 صباحًا و4 عصرًا بتوقيت القاهرة
 
 
 def clamp_days(value):
@@ -54,36 +63,61 @@ def last_updated_at():
 
 
 class RefreshJob:
-    """تحديث قنوات مختارة أو الكل في الخلفية، بتقدم وزر وقف."""
+    """تحديث في الخلفية بتقدم وزر وقف، لوجهة واحدة لا تختلط بغيرها:
+    معاينة بعدد أيام إلى كاش المعاينة، أو دفعة digest بنطاقها الزمني
+    إلى كاش الدفعات. مهمة واحدة في المرة فلا تزاحم جلسة تيليجرام."""
 
-    def __init__(self, fetcher=None):
+    def __init__(self, fetcher=None, digest_fetcher=None):
         self._fetcher = fetcher
+        self._digest_fetcher = digest_fetcher
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = None
         self.progress = {"state": "idle", "done": 0, "total": 0,
-                         "current": "", "errors": [],
+                         "current": "", "errors": [], "kind": "",
                          "last_update": last_updated_at()}
 
-    def _fetch(self, channel_id, days):
+    def _fetch_preview(self, channel_id, days):
         if self._fetcher is not None:
             return self._fetcher(channel_id, days)
         from app.telegram.reader import fetch_models
         return fetch_models(channel_id, days)
 
-    def start(self, channel_ids, days=None):
+    def _fetch_digest(self, channel_id, since, until):
+        if self._digest_fetcher is not None:
+            return self._digest_fetcher(channel_id, since, until)
+        if self._fetcher is not None:
+            return self._fetcher(channel_id, since, until)
+        from app.telegram.reader import fetch_window
+        return fetch_window(channel_id, since, until)
+
+    def _begin(self, kind, total, target, batch_id=None):
         with self._lock:
             if self._thread and self._thread.is_alive():
                 return False
             self._stop.clear()
-            days = clamp_days(settings()["refresh_days"] if days is None else days)
-            self.progress = {"state": "running", "done": 0,
-                             "total": len(channel_ids), "current": "",
-                             "errors": [], "days": days}
-            self._thread = threading.Thread(
-                target=self._run, args=(list(channel_ids), days), daemon=True)
+            self.progress = {"state": "running", "done": 0, "total": total,
+                             "current": "", "errors": [], "kind": kind,
+                             "batch_id": batch_id,
+                             "last_update": last_updated_at()}
+            self._thread = threading.Thread(target=target, daemon=True)
             self._thread.start()
             return True
+
+    def start(self, channel_ids, days=None):
+        """تحديث معاينة يدوي: قنوات مختارة أو الكل، بعدد أيام."""
+        days = clamp_days(settings()["refresh_days"] if days is None else days)
+        ids = list(channel_ids)
+        return self._begin("preview", len(ids),
+                           lambda: self._run_preview(ids, days))
+
+    def start_digest(self, batch):
+        """جلب دفعة digest واحدة: كل القنوات، نطاق الدفعة فقط."""
+        _, channels = load_rules()
+        ids = list(channels)
+        return self._begin("digest", len(ids),
+                           lambda: self._run_digest(batch, ids),
+                           batch_id=batch["id"])
 
     def stop(self):
         self._stop.set()
@@ -94,12 +128,12 @@ class RefreshJob:
         with self._lock:
             if self.progress["state"] in ("done", "stopped"):
                 self.progress = {"state": "idle", "done": 0, "total": 0,
-                                 "current": "", "errors": [],
+                                 "current": "", "errors": [], "kind": "",
                                  "last_update": last_updated_at()}
                 return True
             return False
 
-    def _run(self, channel_ids, days):
+    def _run_preview(self, channel_ids, days):
         _, channels = load_rules()
         for cid in channel_ids:
             if self._stop.is_set():
@@ -108,7 +142,7 @@ class RefreshJob:
             ch = channels.get(int(cid))
             self.progress["current"] = ch.name if ch else str(cid)
             try:
-                _, models = self._fetch(int(cid), days)
+                _, models = self._fetch_preview(int(cid), days)
                 CACHE.update(lambda cur, cid=str(cid), models=models: {
                     **cur, cid: {"updated_at": int(time.time()),
                                  "models": models}})
@@ -120,8 +154,176 @@ class RefreshJob:
         self.progress["state"] = "done"
         self.progress["current"] = ""
 
+    def _run_digest(self, batch, channel_ids):
+        _, channels = load_rules()
+        errors = []
+        for cid in channel_ids:
+            if self._stop.is_set():
+                # دفعة ناقصة لا تُختم مجلوبة؛ المجدول يعيدها كاملة
+                self.progress["state"] = "stopped"
+                return
+            ch = channels.get(int(cid))
+            self.progress["current"] = ch.name if ch else str(cid)
+            try:
+                _, models = self._fetch_digest(
+                    int(cid), batch["window_start"], batch["window_end"])
+                _store_digest_channel(batch["id"], cid, models)
+            except Exception as e:  # قناة فاشلة لا توقف الدفعة
+                errors.append({"channel": self.progress["current"],
+                               "error": str(e)})
+                self.progress["errors"].append(errors[-1])
+            self.progress["done"] += 1
+            self.progress["last_update"] = digest_last_updated_at()
+        _finish_digest_batch(batch["id"], errors)
+        self.progress["state"] = "done"
+        self.progress["current"] = ""
+
 
 JOB = RefreshJob()
+
+
+# ---------- digest: دفعات 10 صباحًا و4 عصرًا بنطاقها فقط ----------
+
+def _boundary(day, hour):
+    return datetime.combine(day, day_time(hour), tzinfo=CAIRO)
+
+
+def digest_boundaries(now=None):
+    """(بداية نطاق الدفعة الحالية، ميعادها، الميعاد اللي بعده)
+    بتوقيت القاهرة: دفعة 10 نطاقها من 4 عصر امبارح، ودفعة 4 نطاقها
+    من 10 صباحًا."""
+    now = (now or datetime.now(CAIRO)).astimezone(CAIRO)
+    today = [_boundary(now.date(), h) for h in DIGEST_HOURS]
+    past = [b for b in today if b <= now]
+    if past:
+        current = past[-1]
+    else:
+        current = _boundary(now.date() - timedelta(days=1),
+                            DIGEST_HOURS[-1])
+    if current.hour == DIGEST_HOURS[0]:
+        start = _boundary(current.date() - timedelta(days=1),
+                          DIGEST_HOURS[-1])
+        nxt = _boundary(current.date(), DIGEST_HOURS[-1])
+    else:
+        start = _boundary(current.date(), DIGEST_HOURS[0])
+        nxt = _boundary(current.date() + timedelta(days=1),
+                        DIGEST_HOURS[0])
+    return start, current, nxt
+
+
+def _next_boundary(boundary):
+    if boundary.hour == DIGEST_HOURS[0]:
+        return _boundary(boundary.date(), DIGEST_HOURS[-1])
+    return _boundary(boundary.date() + timedelta(days=1), DIGEST_HOURS[0])
+
+
+def _parse_iso(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=CAIRO)
+
+
+def digest_state():
+    state = DIGEST.read() or {}
+    return {"batches": state.get("batches", []),
+            "last_boundary": state.get("last_boundary")}
+
+
+def _new_batch(boundary):
+    start, _, _ = digest_boundaries(boundary)
+    return {"id": boundary.isoformat(),
+            "window_start": start.isoformat(),
+            "window_end": boundary.isoformat(),
+            "fetched_at": None, "channels": {}, "errors": []}
+
+
+def ensure_digest(now=None, job=None):
+    """يجهز الدفعات المستحقة بمواعيدها ويبدأ جلب أول ناقصة.
+
+    أول تشغيل: دفعة الميعاد الحالي فقط، لا تاريخ قديم. بعدها كل
+    ميعاد يعدي ولو البرنامج مقفول تتجهز دفعته بنطاقها وتقف في
+    الطابور ورا اللي قبلها، فلا تضيع ولا تحل محل دفعة لم تخلص.
+    المعاينة لا علاقة لها بهذا كله."""
+    job = job or JOB
+    _, current, _ = digest_boundaries(now)
+    state = digest_state()
+    last = _parse_iso(state["last_boundary"])
+    if last is None:
+        due = [current]
+    else:
+        due, boundary = [], _next_boundary(last.astimezone(CAIRO))
+        while boundary <= current:
+            due.append(boundary)
+            boundary = _next_boundary(boundary)
+    if due:
+        known = {b["id"] for b in state["batches"]}
+        batches = state["batches"] + [_new_batch(b) for b in due
+                                      if b.isoformat() not in known]
+        DIGEST.write({"batches": batches,
+                      "last_boundary": current.isoformat()})
+        state = digest_state()
+    for batch in state["batches"]:
+        if not batch.get("fetched_at"):
+            return job.start_digest(batch)
+    return False
+
+
+def _store_digest_channel(batch_id, channel_id, models):
+    def fn(state):
+        for batch in state.get("batches", []):
+            if batch["id"] == batch_id:
+                batch.setdefault("channels", {})[str(channel_id)] = {
+                    "updated_at": int(time.time()), "models": models}
+        return state
+    DIGEST.update(fn)
+
+
+def _finish_digest_batch(batch_id, errors):
+    def fn(state):
+        for batch in state.get("batches", []):
+            if batch["id"] == batch_id:
+                batch["fetched_at"] = int(time.time())
+                batch["errors"] = errors
+        return state
+    DIGEST.update(fn)
+
+
+def current_digest_batch():
+    batches = digest_state()["batches"]
+    return batches[0] if batches else None
+
+
+def digest_queue_count():
+    return max(0, len(digest_state()["batches"]) - 1)
+
+
+def digest_last_updated_at():
+    times = [e.get("updated_at") or 0
+             for b in digest_state()["batches"]
+             for e in (b.get("channels") or {}).values()]
+    return max(times) if times else None
+
+
+def start_digest_scheduler(job=None, interval=60):
+    """مجدول digest: يفحص المواعيد كل دقيقة طول ما البرنامج شغال،
+    فيبدأ جلب الدفعة في ميعادها من غير ما يستنى فتح الصفحة."""
+    job = job or JOB
+
+    def loop():
+        while True:
+            try:
+                ensure_digest(job=job)
+            except Exception:
+                pass  # فشل فحص لا يوقع البرنامج؛ الدقيقة الجاية تعيد
+            time.sleep(interval)
+
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
+    return thread
 
 
 # ---------- نصوص متجاهلة باختيار صاحب البرنامج ----------
@@ -173,50 +375,63 @@ def _is_ignored(model, ignored):
             normalize_ignored_text(model.get("caption"))) in ignored
 
 
-def model_by_key(key):
-    """موديل من الكاش الخام بمفتاحه، حتى لو كان نصه متجاهلًا."""
-    for entry in CACHE.read().values():
-        for model in entry.get("models", []):
-            if model.get("key") == key:
-                return model
-    return None
+def _ignored_set():
+    return {(int(e["channel_id"]), e.get("normalized"))
+            for e in ignored_texts()}
 
 
-def cached_models(folder=None, channel_id=None):
-    """موديلات الكاش: قناة واحدة للمعاينة، أو الكل/فولدر لصفحة الموديلات.
-    النصوص اللي علّم عليها صاحب البرنامج للتجاهل لا تظهر."""
-    cache = CACHE.read()
-    ignored = {(int(e["channel_id"]), e.get("normalized"))
-               for e in ignored_texts()}
-    out = []
-    for cid, entry in cache.items():
-        if channel_id is not None and int(cid) != int(channel_id):
-            continue
-        for model in entry.get("models", []):
-            if folder and model.get("folder") != folder:
-                continue
-            if _is_ignored(model, ignored):
-                continue
-            out.append(model)
+def _visible(models, folder, ignored):
+    out = [m for m in models
+           if (not folder or m.get("folder") == folder)
+           and not _is_ignored(m, ignored)]
     out.sort(key=lambda m: m.get("date") or "", reverse=True)
     return out
 
 
+def model_by_key(key):
+    """موديل بمفتاحه من كاش المعاينة أو دفعات digest، حتى لو كان
+    نصه متجاهلًا. الاختيار من أي صفحة يلاقي موديله."""
+    for entry in CACHE.read().values():
+        for model in entry.get("models", []):
+            if model.get("key") == key:
+                return model
+    for batch in digest_state()["batches"]:
+        for entry in (batch.get("channels") or {}).values():
+            for model in entry.get("models", []):
+                if model.get("key") == key:
+                    return model
+    return None
+
+
+def cached_models(folder=None, channel_id=None):
+    """موديلات المعاينة من كاشها وحدها. النصوص المتجاهلة لا تظهر."""
+    models = [m for cid, entry in CACHE.read().items()
+              if channel_id is None or int(cid) == int(channel_id)
+              for m in entry.get("models", [])]
+    return _visible(models, folder, _ignored_set())
+
+
 def digest_models(folder=None):
-    """موديلات digest: اللي اتفضى بخلصت ما يظهرش تاني فيها،
-    والمعاينة تفضل شايفاه من الكاش نفسه."""
-    cleared = set(STATE.read().get("digest_cleared_keys", []))
-    return [m for m in cached_models(folder=folder)
-            if m["key"] not in cleared]
+    """موديلات دفعة digest الحالية وحدها، بنطاقها الزمني، من كاش
+    الدفعات. كاش المعاينة لا يدخل هنا أبدًا."""
+    batch = current_digest_batch()
+    if not batch:
+        return []
+    models = [m for entry in (batch.get("channels") or {}).values()
+              for m in entry.get("models", [])]
+    return _visible(models, folder, _ignored_set())
 
 
 def clear_digest():
-    """خلصت في digest يفضي الصفحة استعدادًا للدفعة اللي بعدها."""
-    keys = [m["key"] for m in cached_models()]
-    STATE.update(lambda s: {**s, "digest_cleared_keys": sorted(
-        set(s.get("digest_cleared_keys", [])) | set(keys))})
-    return len(keys)
-
+    """خلصت: الدفعة الحالية تخلص وتتشال، واللي وراها في الطابور
+    تظهر مكانها، ولو ما فيش تفضل الصفحة فاضية لحد الميعاد الجاي."""
+    state = digest_state()
+    if not state["batches"]:
+        return 0
+    done = state["batches"].pop(0)
+    DIGEST.write(state)
+    return sum(len(e.get("models", []))
+               for e in (done.get("channels") or {}).values())
 
 
 # ---------- أسعار الموقع والضم ----------
