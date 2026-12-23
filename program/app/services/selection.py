@@ -292,8 +292,8 @@ class Worker:
                    and x["photos_ready"]]
         for start in range(0, len(pending), LIGHT_BATCH):
             batch = pending[start:start + LIGHT_BATCH]
+            # الصورة فقط للأضعف: الكابشن لا يدخل الحمولة أصلًا
             payload = [{"key": x["key"], "folder": x["folder"],
-                        "caption": x["caption"],
                         "image256": str(ORIGINALS / x["photos"][0]["img256"])
                         if x["photos"] else None} for x in batch]
             try:

@@ -93,6 +93,23 @@ button.selected-btn{background:#2f5d3a}
 """
 
 JS = """
+// كل فعل (اختر موديل، اختر لون…) إرسال نموذج يرجع لنفس الصفحة:
+// احفظ موضع التمرير قبل الإرسال واستعده بعد الرجوع، فلا يرجع
+// المستخدم لأول الصفحة بعد كل فعل.
+if('scrollRestoration' in history) history.scrollRestoration='manual';
+function scrollKey(){ return 'scroll:'+location.pathname+location.search; }
+function saveScroll(){
+  try{ sessionStorage.setItem(scrollKey(), String(window.scrollY)); }catch(e){}
+}
+function restoreScroll(){
+  try{
+    const y=sessionStorage.getItem(scrollKey());
+    if(y!==null){ sessionStorage.removeItem(scrollKey());
+      window.scrollTo(0, parseInt(y,10)||0); }
+  }catch(e){}
+}
+document.addEventListener('submit', saveScroll, true);
+document.addEventListener('DOMContentLoaded', restoreScroll);
 let sawRunning=false;
 async function pollProgress(){
   const box=document.getElementById('progress'); if(!box) return;
@@ -108,7 +125,7 @@ async function pollProgress(){
       try{ await fetch('/api/progress-ack',{method:'POST',
         headers:{'Content-Type':'application/x-www-form-urlencoded'},
         body:new URLSearchParams({token:box.dataset.csrf||''})}); }catch(e){}
-      if(reloadOnce) setTimeout(()=>location.reload(),600);
+      if(reloadOnce) setTimeout(()=>{ saveScroll(); location.reload(); },600);
     }
   }catch(e){ setTimeout(pollProgress,1500); }
 }
@@ -119,7 +136,7 @@ async function pollReview(){
   try{
     const r=await fetch('/api/review-state'); const t=await r.text();
     if(revState===null) revState=t;
-    else if(t!==revState && !document.querySelector('details[open]')) location.reload();
+    else if(t!==revState && !document.querySelector('details[open]')){ saveScroll(); location.reload(); }
   }catch(e){}
   setTimeout(pollReview,4000);
 }

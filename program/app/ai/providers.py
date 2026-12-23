@@ -142,18 +142,19 @@ def _openrouter(key, model, prompt, image_paths):
 # ---------- مهمة الأضعف: الاسم والقسم، صورة 256 واحدة لكل موديل ----------
 
 def name_category(settings, items):
-    """items: [{key, folder, caption, image256}] — يرجع {key:{name,category}}.
-    سعر الموقع لا يُرسل للخدمة أبدًا."""
+    """items: [{key, folder, image256}] — يرجع {key:{name,category}}.
+    الاسم والقسم من الصورة فقط: الكابشن لا يُرسل أصلًا حتى لا يلتقط
+    النموذج كودًا أو سعرًا مكان الاسم، وسعر الموقع لا يُرسل أبدًا."""
     prompt = (
-        "لكل موديل مرقم: حدد اسم الموديل وقسمه الداخلي من صورته ونص التاجر. "
+        "لكل موديل مرقم: حدد اسم الموديل وقسمه الداخلي من صورته فقط. "
         "الأحذية أقسامها: " + "، ".join(SHOE_CATS) + ". الشنط: " +
         "، ".join(BAG_CATS) + ". الدهب: " + "، ".join(GOLD_CATS) +
-        ". الاسم من وصف التاجر إن وجد وإلا من الصورة، قصير وواضح. "
+        ". الاسم من شكل المنتج في الصورة، قصير وواضح، ولا يكون كودًا "
+        "أو رقمًا أو سعرًا. "
         "رد JSON فقط: {\"results\":[{\"n\":1,\"name\":\"...\",\"category\":\"...\"}]}")
     parts = [{"text": prompt}]
     for i, item in enumerate(items, 1):
-        parts.append({"text": f"موديل {i} ({item['folder']}) نص التاجر:\n"
-                              f"{item.get('caption') or ''}"})
+        parts.append({"text": f"موديل {i} ({item['folder']}):"})
         if item.get("image256"):
             parts.append(_image_part(item["image256"]))
     out = _gemini(settings.get("gemini_key"), settings.get("light_model"), parts)
