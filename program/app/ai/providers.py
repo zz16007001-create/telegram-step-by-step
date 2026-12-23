@@ -23,7 +23,46 @@ def cats_for(folder):
     return {"احذية": SHOE_CATS, "شنط": BAG_CATS, "دهب": GOLD_CATS}.get(folder, ())
 
 
-def _post_json(url, payload, headers, timeout=180):
+def _clean_error(text, secrets=()):
+    """رسالة خطأ الخدمة كما هي تقريبًا، من غير أي مفتاح أبدًا."""
+    text = str(text or "").strip()
+    for secret in secrets:
+        if secret:
+            text = text.replace(str(secret), "[مفتاح محذوف]")
+    text = re.sub(r"AIza[0-9A-Za-z_-]{10,}", "[مفتاح محذوف]", text)
+    text = re.sub(r"(?i)(bearer\s+)[0-9A-Za-z._-]+", r"\1[محذوف]", text)
+    text = re.sub(r"(?i)(api[_-]?key[=:\s]+)[0-9A-Za-z._-]+",
+                  r"\1[محذوف]", text)
+    return " ".join(text.split())[:600]
+
+
+def _http_error(e, secrets=()):
+    """يقرأ جسم رد الخطأ: السبب الحقيقي (نموذج غير موجود/مفتاح/حد)
+    كان بيضيع ويتبقى رقم الحالة بس، فما كانش يعرف الخطأ فين."""
+    raw = ""
+    try:
+        raw = e.read().decode("utf-8", "replace")
+    except Exception:
+        pass
+    detail = ""
+    try:
+        body = json.loads(raw)
+        err = body.get("error") if isinstance(body, dict) else None
+        if isinstance(err, dict):
+            detail = err.get("message") or err.get("status") or ""
+            if err.get("status") and err.get("message"):
+                detail = f"{err['status']}: {err['message']}"
+        elif isinstance(err, str):
+            detail = err
+        elif isinstance(body, dict):
+            detail = body.get("message") or ""
+    except (ValueError, TypeError):
+        detail = raw
+    detail = _clean_error(detail, secrets)
+    return f"الخدمة ردت {e.code}" + (f": {detail}" if detail else "")
+
+
+def _post_json(url, payload, headers, timeout=180, secrets=()):
     req = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", **headers})
@@ -31,9 +70,10 @@ def _post_json(url, payload, headers, timeout=180):
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        raise ProviderError(f"الخدمة ردت {e.code}") from e
+        raise ProviderError(_http_error(e, secrets)) from e
     except Exception as e:
-        raise ProviderError(str(e)) from e
+        raise ProviderError(_clean_error(e, secrets) or
+                            "تعذر الاتصال بالخدمة") from e
 
 
 def _image_part(path):
@@ -59,12 +99,20 @@ def _gemini(key, model, parts):
         f"{model}:generateContent",
         {"contents": [{"parts": parts}],
          "generationConfig": {"responseMimeType": "application/json"}},
-        {"x-goog-api-key": key})
+        {"x-goog-api-key": key}, secrets=(key,))
     try:
         text = out["candidates"][0]["content"]["parts"][0]["text"]
         return json.loads(text)
     except (KeyError, IndexError, TypeError, ValueError) as e:
-        raise ProviderError("رد الخدمة غير صالح") from e
+        hint = ""
+        if isinstance(out, dict):
+            feedback = out.get("promptFeedback") or {}
+            hint = feedback.get("blockReason") or ""
+            cands = out.get("candidates") or []
+            if cands and isinstance(cands[0], dict):
+                hint = hint or cands[0].get("finishReason") or ""
+        raise ProviderError("رد الخدمة غير صالح" +
+                            (f": {_clean_error(hint, (key,))}" if hint else "")) from e
 
 
 def _openrouter(key, model, prompt, image_paths):
@@ -79,12 +127,16 @@ def _openrouter(key, model, prompt, image_paths):
     out = _post_json(
         "https://openrouter.ai/api/v1/chat/completions",
         {"model": model, "messages": [{"role": "user", "content": content}]},
-        {"Authorization": f"Bearer {key}"})
+        {"Authorization": f"Bearer {key}"}, secrets=(key,))
     try:
         text = out["choices"][0]["message"]["content"]
         return json.loads(text[text.index("{"):text.rindex("}") + 1])
     except (KeyError, IndexError, TypeError, ValueError) as e:
-        raise ProviderError("رد البديل غير صالح") from e
+        hint = ""
+        if isinstance(out, dict) and isinstance(out.get("error"), dict):
+            hint = out["error"].get("message") or ""
+        raise ProviderError("رد البديل غير صالح" +
+                            (f": {_clean_error(hint, (key,))}" if hint else "")) from e
 
 
 # ---------- مهمة الأضعف: الاسم والقسم، صورة 256 واحدة لكل موديل ----------
@@ -158,3 +210,27 @@ def combined_keep(settings, items, backup=False):
         except (KeyError, IndexError, TypeError, ValueError):
             continue
     return result
+
+
+def test_connection(settings):
+    """اختبار صريح من المزيد: طلب نصي صغير لكل نموذج، والنتيجة
+    بالسبب الحقيقي عند الوقوع ومن غير عرض المفتاح. يرجع سطورًا للعرض."""
+    lines = []
+    for label, field in (("الأضعف — الاسم والقسم", "light_model"),
+                         ("الأقوى — المجمعة وصورة لكل لون", "strong_model")):
+        model = settings.get(field) or ""
+        try:
+            _gemini(settings.get("gemini_key"), model,
+                    [{"text": 'رد JSON فقط: {"results": []}'}])
+            lines.append(f"{label}: شغال ({model_id(model)})")
+        except ProviderError as e:
+            lines.append(f"{label}: وقع ({model_id(model) or 'من غير اسم'}) — {e}")
+    if settings.get("backup_key") or settings.get("backup_model"):
+        try:
+            _openrouter(settings.get("backup_key"),
+                        settings.get("backup_model"),
+                        'رد JSON فقط: {"results": []}', [])
+            lines.append("الخدمة البديلة: شغالة")
+        except ProviderError as e:
+            lines.append(f"الخدمة البديلة: وقعت — {e}")
+    return lines

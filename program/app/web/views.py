@@ -376,7 +376,7 @@ def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=No
 
 
 def render_more(settings, user_rules, channels, csrf, update_msg="",
-                ignored_texts=None):
+                ignored_texts=None, ai_msg=None):
     rule_rows = "".join(
         f"<div class=\"chan\"><span>{esc(channels[int(r['channel_id'])].name if int(r['channel_id']) in channels else r['channel_id'])}"
         f" — {FIELD_AR[r['field']]}: {esc(r['shape'])}</span>"
@@ -418,7 +418,10 @@ def render_more(settings, user_rules, channels, csrf, update_msg="",
                 f"<label>اسم نموذج الخدمة البديلة — اختياري</label>"
                 f"<input type=\"text\" name=\"backup_model\" dir=\"ltr\" "
                 f"value=\"{esc(settings.get('backup_model', ''))}\">"
-                f"<div class=\"row\"><button type=\"submit\">حفظ الإعدادات</button></div></form>"
+                f"{''.join('<p class=meta>' + esc(line) + '</p>' for line in ai_msg or [])}"
+                f"<div class=\"row\"><button type=\"submit\">حفظ الإعدادات</button>"
+                f"<button class=\"secondary\" type=\"submit\" formaction=\"/ai-test\">"
+                f"اختبر المفاتيح والنماذج</button></div></form>"
                 f"<h2>تحديث البرنامج</h2><p class=\"meta\">الإصدار الحالي {esc(VERSION)}. "
                 f"التحديث من هنا على طول، وإعداداتك واتصالك بتيليجرام محفوظة.</p>"
                 f"{('<p class=meta>' + esc(update_msg) + '</p>') if update_msg else ''}"
@@ -491,9 +494,16 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
     colours = list(REVIEW_COLOURS) + [c for c in custom_colours
                                       if c not in REVIEW_COLOURS]
     done = sum(1 for x in items if x.get("approved"))
+    failed = [x for x in items if "failed" in (x.get("light"), x.get("strong"))]
+    retry_all = ""
+    if failed:
+        retry_all = (f"<form method=\"post\" action=\"/review-retry\">"
+                     f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+                     f"<div class=\"row\"><button class=\"secondary\" type=\"submit\">"
+                     f"أعد تحليل اللي وقع ({len(failed)})</button></div></form>")
     parts = [f"<h2>المراجعة</h2><p class=\"meta\">"
              f"<span class=\"pill beige\">اعتمدت {done} من {len(items)}</span></p>"
-             f"<div id=\"review-state\"></div>"]
+             f"{retry_all}<div id=\"review-state\"></div>"]
     for item in items:
         key = esc(item["key"])
         cats = {"احذية": SHOE_CATS, "شنط": BAG_CATS,
@@ -538,7 +548,15 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
             + f"<p><span class=\"pill red\">{esc(price)} جنيه</span> "
               f"<span class=\"meta\">{esc(status)}</span></p>"
               f"<div class=\"cat-row\">{cat_btns}</div>"
-            + (f"<p class=\"meta\">{esc(item['error'])}</p>" if item.get("error") else "")
+            + (f"<p class=\"bad\">خطأ جلب الصور: {esc(item['error'])}</p>"
+               if item.get("error") else "")
+            + (f"<p class=\"bad\">خطأ الاسم والقسم: {esc(item['light_error'])}</p>"
+               if item.get("light_error") else "")
+            + (f"<p class=\"bad\">خطأ المجمعة والألوان: {esc(item['strong_error'])}</p>"
+               if item.get("strong_error") else "")
+            + (f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
+               f"formaction=\"/review-retry\">أعد تحليل الموديل ده</button></div>"
+               if "failed" in (item.get("light"), item.get("strong")) else "")
             + (f"<div class=\"photo-grid\">{photos_html}</div>{undo}"
                if item["photos_ready"] else
                "<p class=\"meta\">الصور الأصلية لسه بتتجاب…</p>")

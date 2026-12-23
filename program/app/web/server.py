@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from app.config import BASE, DATA, ORIGINALS, PORT
 from app.rules import user_rules
 from app.rules.engine import load_rules
+from app.ai import providers
 from app.services import catalog, selection, self_update
 from app.web import views
 from app.web.cat_icons import ICONS as CAT_ICONS
@@ -157,7 +158,8 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 if u.path == "/api/review-state":
                     state = [{k: x.get(k) for k in
                               ("key", "light", "strong", "photos_ready",
-                               "name", "category", "approved")}
+                               "name", "category", "approved",
+                               "light_error", "strong_error", "error")}
                              for x in selection.items()]
                     return self._send(json.dumps(state, ensure_ascii=False),
                                       ctype="application/json; charset=utf-8")
@@ -261,6 +263,10 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                         if colour:
                             selection.set_photo(key, int(i), colour=colour)
                     return self._redirect("/review")
+                if u.path == "/review-retry":
+                    selection.retry_failed(
+                        (form.get("key") or [None])[0] or None)
+                    return self._redirect("/review")
                 if u.path == "/review-undo":
                     selection.undo_exclude((form.get("key") or [""])[0])
                     return self._redirect("/review")
@@ -322,13 +328,20 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 if u.path == "/delete-rule":
                     user_rules.delete_rule((form.get("rule_id") or [""])[0])
                     return self._redirect("/more")
-                if u.path == "/settings":
+                if u.path in ("/settings", "/ai-test"):
                     catalog.save_settings({
                         "refresh_days": (form.get("refresh_days") or ["1"])[0],
                         **{f: (form.get(f) or [""])[0] for f in
                            ("gemini_key", "light_model", "strong_model",
                             "backup_key", "backup_model")}})
-                    return self._redirect("/more")
+                    if u.path == "/settings":
+                        return self._redirect("/more")
+                    _, channels = load_rules()
+                    return self._send(views.render_more(
+                        catalog.settings(), user_rules.list_rules(), channels,
+                        login_state.csrf_token(),
+                        ignored_texts=catalog.ignored_texts(),
+                        ai_msg=providers.test_connection(catalog.settings())))
                 if u.path in ("/update-check", "/update-apply"):
                     manifest, message = update_check()
                     _, channels = load_rules()

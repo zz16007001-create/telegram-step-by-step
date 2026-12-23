@@ -59,7 +59,8 @@ def toggle(model):
             "name": "", "category": "", "name_locked": False,
             "category_locked": False, "photos": [], "photos_ready": False,
             "light": "pending", "strong": "pending" if model.get("folder") != "دهب" else "done",
-            "approved": False, "excluded_order": [], "error": ""}
+            "approved": False, "excluded_order": [], "error": "",
+            "light_error": "", "strong_error": ""}
     _save(lambda s: {**s, "items": s["items"] + [item]})
     WORKER.wake()
     return True
@@ -163,6 +164,33 @@ def approve(key):
     return True
 
 
+def retry_failed(key=None):
+    """إعادة تحليل اللي وقع بس، من غير لمس اختيارات أو قرارات يدوية
+    أو أسعار. بعد إصلاح المفتاح/الاسم يقدر يعيد من المراجعة نفسها."""
+    count = 0
+
+    def fn(state):
+        nonlocal count
+        for item in state["items"]:
+            if key is not None and item["key"] != key:
+                continue
+            changed = False
+            if item.get("light") == "failed":
+                item["light"], item["light_error"] = "pending", ""
+                changed = True
+            if item.get("strong") == "failed":
+                item["strong"], item["strong_error"] = "pending", ""
+                changed = True
+            if changed:
+                count += 1
+        return state
+
+    _save(fn)
+    if count:
+        WORKER.wake()
+    return count
+
+
 # ---------- تطبيق نتائج التحليل بلا لمس المقفول ----------
 
 def apply_light(results):
@@ -176,6 +204,7 @@ def apply_light(results):
             if r.get("category") and not item["category_locked"]:
                 item["category"] = r["category"]
             item["light"] = "done"
+            item["light_error"] = ""
         return state
     _save(fn)
 
@@ -197,6 +226,7 @@ def apply_strong(results):
                 elif p["i"] in keep:
                     p["state"] = "selected"
             item["strong"] = "done"
+            item["strong_error"] = ""
         return state
     _save(fn)
 
@@ -267,16 +297,24 @@ class Worker:
                         "image256": str(ORIGINALS / x["photos"][0]["img256"])
                         if x["photos"] else None} for x in batch]
             try:
-                apply_light(self._light(settings, payload))
-            except providers.ProviderError:
-                for x in batch:  # وقع: يدوي في المراجعة، بلا انتظار
-                    _update_item(x["key"], lambda it: it.update(light="failed"))
+                results = self._light(settings, payload)
+                apply_light(results)
+                for x in batch:  # رد ناقص: يتعلم بالسبب بدل ما يعلق
+                    if x["key"] not in results:
+                        _update_item(x["key"], lambda it: it.update(
+                            light="failed",
+                            light_error="رد الخدمة ناقص: ما وصلش اسم وقسم "
+                                        "الموديل ده"))
+            except providers.ProviderError as e:
+                for x in batch:  # وقع: يدوي، والسبب الحقيقي محفوظ ومعروض
+                    _update_item(x["key"], lambda it, e=e: it.update(
+                        light="failed", light_error=str(e)))
         # 3) الأقوى: مجمعة وصورة لكل لون، دفعات 5 تنزل عند الوقوع
         pending = [x for x in items() if x["strong"] == "pending"
                    and x["photos_ready"] and x["folder"] != "دهب"]
         self._run_strong(settings, pending, STRONG_BATCH, backup=False)
 
-    def _run_strong(self, settings, pending, size, backup):
+    def _run_strong(self, settings, pending, size, backup, prior_error=""):
         if not pending:
             return
         for start in range(0, len(pending), size):
@@ -285,17 +323,29 @@ class Worker:
                         "images800": [str(ORIGINALS / p["img800"])
                                       for p in x["photos"]]} for x in batch]
             try:
-                apply_strong(self._strong(settings, payload, backup=backup))
-            except providers.ProviderError:
+                results = self._strong(settings, payload, backup=backup)
+                apply_strong(results)
+                for x in batch:  # رد ناقص: بالسبب بدل ما يعلق pending
+                    if x["key"] not in results:
+                        _update_item(x["key"], lambda it: it.update(
+                            strong="failed",
+                            strong_error="رد الخدمة ناقص: ما وصلش تحليل "
+                                         "صور الموديل ده"))
+            except providers.ProviderError as e:
                 if size > 1:  # ينزل لأصغر ويعيد اللي وقع
                     self._sleep(2)
-                    self._run_strong(settings, batch, max(1, size // 2), backup)
+                    self._run_strong(settings, batch, max(1, size // 2),
+                                     backup, prior_error=str(e))
                 elif not backup:  # ينزل للخدمة البديلة
-                    self._run_strong(settings, batch, 1, backup=True)
-                else:  # الكل وقع: يدوي في المراجعة
+                    self._run_strong(settings, batch, 1, backup=True,
+                                     prior_error=str(e))
+                else:  # الكل وقع: يدوي، وبسببي القوي والبديلة معًا
+                    detail = str(e)
+                    if prior_error and prior_error != detail:
+                        detail = f"القوي: {prior_error}؛ البديلة: {detail}"
                     for x in batch:
-                        _update_item(x["key"],
-                                     lambda it: it.update(strong="failed"))
+                        _update_item(x["key"], lambda it, d=detail: it.update(
+                            strong="failed", strong_error=d))
 
 
 WORKER = Worker()
