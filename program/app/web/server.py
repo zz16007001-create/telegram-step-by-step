@@ -335,7 +335,9 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                         "refresh_days": (form.get("refresh_days") or ["1"])[0],
                         **{f: (form.get(f) or [""])[0] for f in
                            ("gemini_key", "light_model", "strong_model",
-                            "backup_key", "backup_model")}})
+                            "backup_key", "backup_model",
+                            "cf_account_id", "cf_token",
+                            "cf_model")}})
                     if u.path == "/settings":
                         return self._redirect("/more")
                     _, channels = load_rules()

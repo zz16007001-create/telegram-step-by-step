@@ -1,5 +1,5 @@
 {
-  "version": "2.1.7",
+  "version": "2.1.8",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -12,11 +12,11 @@
     },
     {
       "path": "app/ai/providers.py",
-      "sha256": "01bfb7e957e5554a95c5cd47d953b68b5d25acdf33ba310795f8073c24ce46f6"
+      "sha256": "8f9de5ecf2757610e9bd21e93eb948d15ec62947349ae8e4adbca11b6405f414"
     },
     {
       "path": "app/config.py",
-      "sha256": "4c5b409ab698878e064a0bd399ee32e10c82367cb5c1d61b2c44321652aa1fbf"
+      "sha256": "135f8bb9d1e3622354998fa4fb4e4def6be6d697cf41365e33f879464d842a84"
     },
     {
       "path": "app/core/__init__.py",
@@ -52,7 +52,7 @@
     },
     {
       "path": "app/services/catalog.py",
-      "sha256": "e480a06e94f0f73e92a6bb4401955007642212a75cccea90ac2c5c2ff65646cd"
+      "sha256": "1265d5a70dc25f80019c4adc98e1e98df269e7705352daa2b1a0975b69f5a032"
     },
     {
       "path": "app/services/selection.py",
@@ -88,11 +88,11 @@
     },
     {
       "path": "app/web/server.py",
-      "sha256": "764a284760b7e93d37f4d7040d198bffe4a365df8bbb545bba961ee52163a962"
+      "sha256": "d3ad35df201cc2ec5c2d933d6164b658a59dff30996837922f927e06178e205d"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "176d99f10f1c2c8c8703df9a11d2cac7f9169982f1edfc685043271e392cf891"
+      "sha256": "4292a03c73adc430c7383770ae28af5c0f43adfb68653c62c42fc3198fbeab34"
     },
     {
       "path": "termux/install.sh",
@@ -116,8 +116,8 @@
     },
     {
       "path": "VERSION",
-      "sha256": "6078262e31ddd481891e755708940cf065ddc50570c601e040d352db4a69c48e"
+      "sha256": "4b0b575867a34ab4fff0dc076a5f543ab829be1ee0b172fdc58015f3f67cf521"
     }
   ],
-  "signature": "f747ca15323b1a2c10d111fa287172f72fc80ac53c0bb04d659daf14153d74491ff27351158f029332a78b92653364c5f16575dc93a194954701647c6c137b01"
+  "signature": "32a75c8684446d71f74d1ac2701b130814c183747b7688610524b77d96ad81a3347b92a5cd10f3241b5be318a04ad338c1f0be9233c06783391762d33d777b0d"
 }

@@ -115,19 +115,17 @@ def _gemini(key, model, parts):
                             (f": {_clean_error(hint, (key,))}" if hint else "")) from e
 
 
-def _openrouter(key, model, prompt, image_paths):
-    """الخدمة البديلة بالتوالي بعد القوي، بنفس الرد القصير."""
-    if not key or not model:
-        raise ProviderError("مفتاح البديل أو نموذجه غير مدخل في الإعدادات")
+def _chat_json(url, key, model, prompt, image_paths, label, secrets=()):
+    """طلب محادثة بصور ورد JSON قصير — مشترك بين البديلتين."""
     content = [{"type": "text", "text": prompt}]
     for path in image_paths:
         b64 = base64.b64encode(Path(path).read_bytes()).decode()
         content.append({"type": "image_url",
                         "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
     out = _post_json(
-        "https://openrouter.ai/api/v1/chat/completions",
+        url,
         {"model": model, "messages": [{"role": "user", "content": content}]},
-        {"Authorization": f"Bearer {key}"}, secrets=(key,))
+        {"Authorization": f"Bearer {key}"}, secrets=(key, *secrets))
     try:
         text = out["choices"][0]["message"]["content"]
         return json.loads(text[text.index("{"):text.rindex("}") + 1])
@@ -135,8 +133,41 @@ def _openrouter(key, model, prompt, image_paths):
         hint = ""
         if isinstance(out, dict) and isinstance(out.get("error"), dict):
             hint = out["error"].get("message") or ""
-        raise ProviderError("رد البديل غير صالح" +
-                            (f": {_clean_error(hint, (key,))}" if hint else "")) from e
+        raise ProviderError(f"رد {label} غير صالح" +
+                            (f": {_clean_error(hint, (key, *secrets))}"
+                             if hint else "")) from e
+
+
+def _openrouter(key, model, prompt, image_paths):
+    """البديلة التانية بالتوالي بعد كلاودفلير، بنفس الرد القصير."""
+    if not key or not model:
+        raise ProviderError("مفتاح البديل أو نموذجه غير مدخل في الإعدادات")
+    return _chat_json("https://openrouter.ai/api/v1/chat/completions",
+                      key, model, prompt, image_paths, "البديل")
+
+
+def _cloudflare(settings, prompt, image_paths):
+    """كلاودفلير البديلة بتاعته: معرف الحساب ورمز الوصول واسم النموذج
+    من إعدادات هاتفه فقط، وحصتها على حسابه هو مش مشتركة."""
+    account = str(settings.get("cf_account_id") or "").strip()
+    token = str(settings.get("cf_token") or "").strip()
+    model = str(settings.get("cf_model") or "").strip()
+    missing = [name for name, value in
+               (("معرف حساب كلاودفلير", account),
+                ("رمز وصول كلاودفلير", token),
+                ("اسم نموذج كلاودفلير", model)) if not value]
+    if missing:
+        raise ProviderError("ناقص في الإعدادات: " + " و".join(missing))
+    return _chat_json(
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{account}/ai/v1/chat/completions",
+        token, model, prompt, image_paths, "كلاودفلير",
+        secrets=(account,))
+
+
+def _cf_configured(settings):
+    return any(str(settings.get(f) or "").strip()
+               for f in ("cf_account_id", "cf_token", "cf_model"))
 
 
 # ---------- مهمة الأضعف: الاسم والقسم، صورة 256 واحدة لكل موديل ----------
@@ -187,9 +218,26 @@ def combined_keep(settings, items, backup=False):
         for i, item in enumerate(items, 1):
             lines.append(f"موديل {i}: صوره {len(item['images800'])} بالترتيب التالي")
             paths.extend(item["images800"])
-        out = _openrouter(settings.get("backup_key"),
-                          settings.get("backup_model"),
-                          "\n".join(lines), paths)
+        prompt_text = "\n".join(lines)
+        if _cf_configured(settings):
+            try:
+                out = _cloudflare(settings, prompt_text, paths)
+            except ProviderError as cf_error:
+                if not (settings.get("backup_key")
+                        and settings.get("backup_model")):
+                    raise
+                try:
+                    out = _openrouter(settings.get("backup_key"),
+                                      settings.get("backup_model"),
+                                      prompt_text, paths)
+                except ProviderError as or_error:
+                    raise ProviderError(
+                        f"كلاودفلير: {cf_error}؛ البديلة التانية: "
+                        f"{or_error}") from or_error
+        else:
+            out = _openrouter(settings.get("backup_key"),
+                              settings.get("backup_model"),
+                              prompt_text, paths)
     else:
         parts = [{"text": prompt}]
         for i, item in enumerate(items, 1):
@@ -226,12 +274,18 @@ def test_connection(settings):
             lines.append(f"{label}: شغال ({model_id(model)})")
         except ProviderError as e:
             lines.append(f"{label}: وقع ({model_id(model) or 'من غير اسم'}) — {e}")
+    if _cf_configured(settings):
+        try:
+            _cloudflare(settings, 'رد JSON فقط: {"results": []}', [])
+            lines.append("كلاودفلير — البديلة بتاعتك: شغالة")
+        except ProviderError as e:
+            lines.append(f"كلاودفلير — البديلة بتاعتك: وقعت — {e}")
     if settings.get("backup_key") or settings.get("backup_model"):
         try:
             _openrouter(settings.get("backup_key"),
                         settings.get("backup_model"),
                         'رد JSON فقط: {"results": []}', [])
-            lines.append("الخدمة البديلة: شغالة")
+            lines.append("البديلة التانية: شغالة")
         except ProviderError as e:
-            lines.append(f"الخدمة البديلة: وقعت — {e}")
+            lines.append(f"البديلة التانية: وقعت — {e}")
     return lines
