@@ -165,6 +165,14 @@ def _cloudflare(settings, prompt, image_paths):
         secrets=(account,))
 
 
+def _second_configured(settings):
+    # نموذج يبدأ بـ@cf/ ده كلاودفلير، لو اتحط في خانة البديلة التانية
+    # بالغلط ما يتبعتش لأوبن راوتر أبدًا.
+    model = str(settings.get("backup_model") or "").strip()
+    return bool(settings.get("backup_key")) and bool(model) \
+        and not model.startswith("@cf/")
+
+
 def _cf_configured(settings):
     return any(str(settings.get(f) or "").strip()
                for f in ("cf_account_id", "cf_token", "cf_model"))
@@ -223,8 +231,7 @@ def combined_keep(settings, items, backup=False):
             try:
                 out = _cloudflare(settings, prompt_text, paths)
             except ProviderError as cf_error:
-                if not (settings.get("backup_key")
-                        and settings.get("backup_model")):
+                if not _second_configured(settings):
                     raise
                 try:
                     out = _openrouter(settings.get("backup_key"),
@@ -280,7 +287,7 @@ def test_connection(settings):
             lines.append("كلاودفلير — البديلة بتاعتك: شغالة")
         except ProviderError as e:
             lines.append(f"كلاودفلير — البديلة بتاعتك: وقعت — {e}")
-    if settings.get("backup_key") or settings.get("backup_model"):
+    if _second_configured(settings):
         try:
             _openrouter(settings.get("backup_key"),
                         settings.get("backup_model"),
