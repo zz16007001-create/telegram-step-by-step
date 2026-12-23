@@ -94,7 +94,7 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 cookie = login_state.try_login((q.get("code") or [""])[0])
                 if not cookie:
                     return self._error("رابط الدخول غير صالح — افتحه من اختصار البرنامج", 403)
-                return self._send(views.page("دخول", "<p>تم الدخول. <a href=\"/\">افتح الموديلات</a></p>"),
+                return self._send(views.page("دخول", "<p>تم الدخول. <a href=\"/\">افتح digest</a></p>"),
                                   extra={"Set-Cookie": f"{COOKIE}={cookie}; Path=/; HttpOnly; "
                                                        f"SameSite=Lax; Max-Age={COOKIE_MAX_AGE}"})
             if not self._authed():
@@ -103,9 +103,11 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
             try:
                 csrf = login_state.csrf_token()
                 if u.path == "/":
-                    folder = (q.get("folder") or ["الكل"])[0]
+                    folder = (q.get("folder") or ["احذية"])[0]
+                    if folder not in ("احذية", "شنط", "دهب"):
+                        folder = "احذية"
                     models = catalog.apply_merges(catalog.cached_models(
-                        folder=None if folder == "الكل" else folder))
+                        folder=folder))
                     chosen = selection.selected_keys()
                     for m in models:
                         m["selected"] = m["key"] in chosen

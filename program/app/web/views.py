@@ -16,11 +16,30 @@ STATUS_AR = {"accepted": "مقبول", "review": "مراجعة", "excluded": "م
 
 CSS = """
 *{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f7f3ea;color:#2b2b26}
-header{background:linear-gradient(135deg,#2f5d3a,#3d7350);color:#fff;padding:14px 16px}
-header h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.92}
-nav{display:flex;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #e3dccb;flex-wrap:wrap}
-nav a{color:#2f5d3a;font-weight:700;text-decoration:none;padding:6px 12px;border-radius:999px;background:#eef0e4}
-main{padding:8px;max-width:900px;margin:auto}h2{font-size:17px;margin:16px 0 8px}
+header{background:linear-gradient(135deg,#2f5d3a,#3d7350);color:#fff;padding:6px 12px;
+display:flex;align-items:baseline;gap:8px}
+header h1{font-size:16px;margin:0}header p{margin:0;font-size:11px;opacity:.92}
+nav.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:50;display:flex;
+background:#fff;border-top:1px solid #e3dccb;box-shadow:0 -3px 12px rgba(74,59,34,.16);
+padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
+nav.bottom-nav a{flex:1;color:#2f5d3a;font-weight:700;text-decoration:none;
+display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;
+padding:3px 0;border-radius:10px}
+nav.bottom-nav a.on{background:#eef0e4}
+nav.bottom-nav svg{width:26px;height:26px;filter:drop-shadow(0 2px 2px rgba(43,43,38,.35))}
+main{padding:6px 8px 84px;max-width:900px;margin:auto}h2{font-size:16px;margin:8px 0 6px}
+.sticky-bar{position:sticky;top:0;z-index:40;background:#f7f3ea;display:flex;gap:6px;
+align-items:center;padding:6px 0;flex-wrap:nowrap}
+.sticky-bar .btn{padding:7px 12px;font-size:13px}
+.sticky-bar .finish-btn{margin-inline-start:auto;padding:8px 16px}
+.action-row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:nowrap}
+.action-row>button,.action-row>details{flex:1}
+.action-row button{width:100%;padding:8px 6px;font-size:13px}
+.merge-menu{position:relative}
+.merge-menu summary{cursor:pointer;background:#eef0e4;color:#2f5d3a;font-weight:700;
+border-radius:10px;padding:8px 6px;font-size:13px;text-align:center;list-style:none}
+.merge-menu .merge-box{display:flex;gap:6px;margin-top:6px}
+.merge-menu .merge-box input{flex:1}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden}
 .photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#efe9da;display:block}
@@ -86,9 +105,9 @@ display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
 .size-row input{display:none}.size-row span{display:inline-block;padding:7px 12px;border-radius:999px;
 border:1px solid #d8d0bc;background:#fff;font-weight:700}
 .size-row input:checked+span{background:#2f5d3a;color:#fff}
-.approve-bar{position:sticky;bottom:0;background:#f7f3ea;padding:6px 0}
+.approve-bar{position:sticky;bottom:64px;background:#f7f3ea;padding:6px 0}
 .approve-bar button{width:100%;padding:11px}
-button.selected-btn{background:#2f5d3a}
+button.selected-btn{background:#f97316;color:#fff}
 .thumbs{display:grid;grid-template-columns:1fr;gap:4px}.thumbs.multi{grid-template-columns:1fr 1fr}.thumbs img{width:100%}
 """
 
@@ -148,16 +167,52 @@ def esc(x):
     return html.escape(str(x if x is not None else ""), quote=True)
 
 
+# أيقونات الشريط السفلي: رسم بتدرج وظل يعطي إحساسًا ثلاثي الأبعاد
+_NAV_ICONS = {
+    "digest": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g1\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+               "<stop offset=\"0\" stop-color=\"#7fb069\"/><stop offset=\"1\" stop-color=\"#2f5d3a\"/></linearGradient></defs>"
+               "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"2\" fill=\"url(#g1)\"/>"
+               "<rect x=\"13\" y=\"3\" width=\"8\" height=\"8\" rx=\"2\" fill=\"#e9c46a\"/>"
+               "<rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"2\" fill=\"#f4a261\"/>"
+               "<rect x=\"13\" y=\"13\" width=\"8\" height=\"8\" rx=\"2\" fill=\"url(#g1)\"/></svg>"),
+    "preview": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g2\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+                "<stop offset=\"0\" stop-color=\"#a8dadc\"/><stop offset=\"1\" stop-color=\"#457b9d\"/></linearGradient></defs>"
+                "<circle cx=\"11\" cy=\"11\" r=\"7\" fill=\"url(#g2)\"/>"
+                "<circle cx=\"11\" cy=\"11\" r=\"3.2\" fill=\"#fff\"/>"
+                "<rect x=\"15.5\" y=\"15.5\" width=\"6\" height=\"3\" rx=\"1.5\" "
+                "transform=\"rotate(45 18.5 17)\" fill=\"#2f5d3a\"/></svg>"),
+    "review": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g3\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+               "<stop offset=\"0\" stop-color=\"#f4a261\"/><stop offset=\"1\" stop-color=\"#e76f51\"/></linearGradient></defs>"
+               "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"3\" fill=\"url(#g3)\"/>"
+               "<path d=\"M8 12.5l2.6 2.6L16 9.5\" stroke=\"#fff\" stroke-width=\"2.6\" "
+               "fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"),
+    "channels": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g4\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+                 "<stop offset=\"0\" stop-color=\"#b583d6\"/><stop offset=\"1\" stop-color=\"#6d3b8a\"/></linearGradient></defs>"
+                 "<path d=\"M21 3L10 14M21 3l-6.5 18-3.7-7.3L3.5 10z\" fill=\"url(#g4)\"/></svg>"),
+    "more": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g5\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+             "<stop offset=\"0\" stop-color=\"#e9c46a\"/><stop offset=\"1\" stop-color=\"#c99700\"/></linearGradient></defs>"
+             "<circle cx=\"5\" cy=\"12\" r=\"2.6\" fill=\"url(#g5)\"/>"
+             "<circle cx=\"12\" cy=\"12\" r=\"2.6\" fill=\"url(#g5)\"/>"
+             "<circle cx=\"19\" cy=\"12\" r=\"2.6\" fill=\"url(#g5)\"/></svg>"),
+}
+_NAV = (("/", "digest", "digest"), ("/preview", "المعاينة", "preview"),
+        ("/review", "المراجعة", "review"),
+        ("/channels", "القنوات", "channels"), ("/more", "المزيد", "more"))
+
+
 def page(title, body):
+    nav = "".join(
+        f"<a class=\"{'on' if title == label else ''}\" href=\"{href}\">"
+        f"{_NAV_ICONS[key]}<span>{label}</span></a>"
+        for href, label, key in _NAV)
     return (f"<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">"
             f"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             f"<title>{esc(title)}</title><style>{CSS}</style></head><body>"
-            f"<header><h1>شوزي — الموديلات</h1>"
-            f"<p>الإصدار {esc(VERSION)} — أسعار التجار على هاتفك فقط ولا تُنشر</p></header>"
-            f"<nav><a href=\"/\">الموديلات</a><a href=\"/preview\">المعاينة</a>"
-            f"<a href=\"/review\">المراجعة</a>"
-            f"<a href=\"/channels\">القنوات والتحديث</a><a href=\"/more\">المزيد</a></nav>"
-            f"<main>{body}</main><script>{JS}</script></body></html>")
+            f"<header><h1>شوزي</h1>"
+            f"<p>{esc(title)} — الإصدار {esc(VERSION)}</p></header>"
+            f"<main>{body}</main>"
+            f"<nav class=\"bottom-nav\">{nav}</nav>"
+            f"<script>{JS}</script></body></html>")
 
 
 def progress_box(progress, csrf=''):
@@ -252,7 +307,7 @@ def _card(model, site_price, csrf, back):
     select_btn = (
         f"<button class=\"{'selected-btn' if chosen else 'secondary'}\" type=\"submit\" "
         f"formaction=\"/select-toggle\" name=\"select_key\" "
-        f"value=\"{esc(model['key'])}\">{'مختار ✓' if chosen else 'اختر'}</button>")
+        f"value=\"{esc(model['key'])}\">{'تم الاختيار' if chosen else 'اختر'}</button>")
     return (
         f"<div class=\"card\">{photo}"
         f"<div class=\"card-head\"><span class=\"badge {model['status']}\">{STATUS_AR[model['status']]}</span>"
@@ -268,38 +323,49 @@ def _card(model, site_price, csrf, back):
         f"</div>")
 
 
-def models_grid(models, site_prices, csrf, back):
-    """شبكة كارتين جنب بعض داخل نموذج واحد: ضم المحدد + حفظ أسعار الموقع."""
+def models_grid(models, site_prices, csrf, back, sticky_finish=False):
+    """شبكة كارتين جنب بعض داخل نموذج واحد. الضم مخفي في قائمة
+    بالضغط، وحفظ الأسعار وخلصت جنب بعض في صف واحد مضغوط؛ وفي
+    digest زر خلصت في الشريط الثابت فوق مع أزرار الأقسام."""
     if not models:
         return "<p class=\"meta\">لا موديلات بعد — حدّث القنوات من صفحة القنوات والتحديث.</p>"
     cards = "".join(_card(m, site_prices.get(m["key"]), csrf, back) for m in models)
-    # الضم للدهب فقط: شريط الضم لا يظهر أصلًا بلا موديلات دهب
-    merge_bar = ""
+    # الضم للدهب فقط ومخفي في قائمة تشتغل بالضغط
+    merge_menu = ""
     if any(m.get("folder") == "دهب" and not m.get("merged_id") for m in models):
-        merge_bar = (f"<button type=\"submit\" name=\"action\" value=\"merge\">"
-                     f"ضم المحدد في موديل واحد</button>"
-                     f"<input type=\"number\" inputmode=\"numeric\" name=\"merge_price\" "
-                     f"placeholder=\"سعر الضم لو اختلف\" style=\"max-width:170px\">")
+        merge_menu = (f"<details class=\"merge-menu\"><summary>الضم</summary>"
+                      f"<div class=\"merge-box\">"
+                      f"<input type=\"number\" inputmode=\"numeric\" name=\"merge_price\" "
+                      f"placeholder=\"سعر الضم لو اختلف\">"
+                      f"<button type=\"submit\" name=\"action\" value=\"merge\">"
+                      f"ضم المحدد في موديل واحد</button></div></details>")
+    finish = ("" if sticky_finish else
+              f"<button type=\"submit\" name=\"action\" value=\"finish\">"
+              f"خلصت — المراجعة</button>")
     return (
-        f"<form method=\"post\" action=\"/models-action\">"
+        f"<form id=\"models-form\" method=\"post\" action=\"/models-action\">"
         f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
         f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">"
-        f"<div class=\"row\">{merge_bar}"
+        f"<div class=\"action-row\">{merge_menu}"
         f"<button class=\"secondary\" type=\"submit\" name=\"action\" value=\"prices\">"
-        f"حفظ أسعار الموقع</button>"
-        f"<button type=\"submit\" name=\"action\" value=\"finish\">خلصت — المراجعة</button></div>"
+        f"حفظ أسعار الموقع</button>{finish}</div>"
         f"<div class=\"grid\">{cards}</div></form>")
 
 
 def render_digest(models, folder, site_prices, csrf, progress):
+    if folder not in FOLDERS:
+        folder = FOLDERS[0]
     tabs = "".join(
         f"<a class=\"btn {'secondary' if folder != f else ''}\" href=\"/?folder={quote(f)}\">{esc(f)}</a>"
-        for f in ("الكل",) + FOLDERS)
+        for f in FOLDERS)
     back = f"/?folder={folder}"
-    return page("الموديلات",
-                f"<h2>الموديلات</h2>{progress_box(progress, csrf)}"
-                f"<div class=\"row\">{tabs}</div>"
-                + models_grid(models, site_prices, csrf, back))
+    sticky = (f"<div class=\"sticky-bar\">{tabs}"
+              f"<button class=\"finish-btn\" type=\"submit\" form=\"models-form\" "
+              f"name=\"action\" value=\"finish\">خلصت</button></div>")
+    return page("digest",
+                f"{progress_box(progress, csrf)}{sticky}"
+                + models_grid(models, site_prices, csrf, back,
+                              sticky_finish=True))
 
 
 def _days_input(days):
@@ -507,7 +573,7 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
     if not items:
         return page("المراجعة",
                     "<h2>المراجعة</h2><p class=\"meta\">لا موديلات مختارة بعد — "
-                    "اختر من الموديلات أو المعاينة، والتحليل يبدأ من أول اختيار.</p>")
+                    "اختر من digest أو المعاينة، والتحليل يبدأ من أول اختيار.</p>")
     colours = list(REVIEW_COLOURS) + [c for c in custom_colours
                                       if c not in REVIEW_COLOURS]
     done = sum(1 for x in items if x.get("approved"))

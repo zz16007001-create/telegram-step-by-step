@@ -1,5 +1,5 @@
 {
-  "version": "2.1.6",
+  "version": "2.1.7",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -88,11 +88,11 @@
     },
     {
       "path": "app/web/server.py",
-      "sha256": "31f889d039e58770a42344907189c50206d7db31bde08e3ad0928ae870193bae"
+      "sha256": "764a284760b7e93d37f4d7040d198bffe4a365df8bbb545bba961ee52163a962"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "7b9a3e22b3eb587be7c45d941eace12ae2e3799b16f4b0341bb19bd4f4779724"
+      "sha256": "176d99f10f1c2c8c8703df9a11d2cac7f9169982f1edfc685043271e392cf891"
     },
     {
       "path": "termux/install.sh",
@@ -116,8 +116,8 @@
     },
     {
       "path": "VERSION",
-      "sha256": "19a00f85e6f2a32901ace7a70ceb9eb39d15a1f9ecee68ad0ea62b46f7e3460c"
+      "sha256": "6078262e31ddd481891e755708940cf065ddc50570c601e040d352db4a69c48e"
     }
   ],
-  "signature": "b4660e06c5e8c9a5e7559686c0278642ee4c68a6a1b43b761bbbda5535640952954307a7e99f309919a52172d7dce0f0f80447add39b8c1e9339b3b1f779d100"
+  "signature": "f747ca15323b1a2c10d111fa287172f72fc80ac53c0bb04d659daf14153d74491ff27351158f029332a78b92653364c5f16575dc93a194954701647c6c137b01"
 }
