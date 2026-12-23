@@ -218,10 +218,6 @@ def clear_digest():
     return len(keys)
 
 
-def channel_updated_at(channel_id):
-    entry = CACHE.read().get(str(channel_id)) or {}
-    return entry.get("updated_at")
-
 
 # ---------- أسعار الموقع والضم ----------
 

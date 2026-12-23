@@ -149,20 +149,27 @@ function toast(msg){
   clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3500);
 }
 function captureInputs(){
-  const vals={}, checks={};
+  // المفتاح بالاسم وترتيب ظهوره، فخانات بنفس الاسم في كروت مختلفة
+  // (الاسم/الكود/السعر في المراجعة) لا تخلط قيمها ببعضها.
+  const vals={}, checks={}, seen={};
   document.querySelectorAll('main input[name]').forEach(i=>{
+    const n=(seen[i.name]=(seen[i.name]||0)+1);
     if(i.type==='checkbox'||i.type==='radio')
       checks[i.name+'|'+i.value]=i.checked;
-    else if(i.type!=='hidden'&&i.type!=='password') vals[i.name]=i.value;
+    else if(i.type!=='hidden'&&i.type!=='password')
+      vals[i.name+'#'+n]=i.value;
   });
   return {vals,checks};
 }
 function restoreInputs(cap){
+  const seen={};
   document.querySelectorAll('main input[name]').forEach(i=>{
+    const n=(seen[i.name]=(seen[i.name]||0)+1);
     if(i.type==='checkbox'||i.type==='radio'){
       const k=i.name+'|'+i.value; if(k in cap.checks) i.checked=cap.checks[k];
-    } else if(i.type!=='hidden'&&i.type!=='password'&&i.name in cap.vals
-              && document.activeElement!==i) i.value=cap.vals[i.name];
+    } else if(i.type!=='hidden'&&i.type!=='password'
+              && (i.name+'#'+n) in cap.vals
+              && document.activeElement!==i) i.value=cap.vals[i.name+'#'+n];
   });
 }
 async function swapMain(url){
@@ -183,23 +190,43 @@ function formDataWith(form, submitter){
   if(submitter&&submitter.name) fd.set(submitter.name, submitter.value||'');
   return fd;
 }
+// آخر زر اتضغط: متصفحات قديمة لا تعطي e.submitter، وبدونه يضيع
+// formaction واسم الزر فيروح الطلب لمكان غلط و«الزر ما يعملش حاجة».
+let lastSubmitter=null;
+document.addEventListener('click',(e)=>{
+  const b=e.target.closest('button[type=submit],input[type=submit]');
+  if(b) lastSubmitter=b;
+},true);
 document.addEventListener('submit', async (e)=>{
-  const form=e.target, submitter=e.submitter;
+  const form=e.target;
+  const submitter=e.submitter||lastSubmitter;
+  lastSubmitter=null;
   if(form.dataset.noajax) return;
   e.preventDefault();
-  const action=(submitter&&submitter.formAction)||form.action;
-  const method=(form.method||'get').toLowerCase();
+  // formAction بلا خاصية formaction يرجع رابط الصفحة نفسها، لا وجهة
+  // النموذج، فالوجهة من الخاصية المكتوبة أو من النموذج نفسه فقط.
+  const written=submitter&&submitter.getAttribute('formaction');
+  // form.action نفسه يضيع لو في زر اسمه action (يخفي الخاصية)،
+  // فالوجهة والطريقة من الخاصيات المكتوبة في الصفحة مباشرة.
+  const action=new URL(written||form.getAttribute('action')||location.pathname,
+                       location.href).href;
+  const method=(form.getAttribute('method')||'get').toLowerCase();
   try{
     if(method==='get'){
       const fd=formDataWith(form,submitter);
       const url=action.split('?')[0]+'?'+new URLSearchParams(fd).toString();
       await swapMain(url); history.pushState(null,'',url); return;
     }
+    // جسم الطلب بصيغة النماذج العادية اللي الخادم بيقراها. إرسال
+    // FormData الخام يروح multipart فلا يلاقي الخادم رمز الحماية
+    // ويرفض كل زر بصمت — ده كان سبب «الأزرار مش شغالة».
     const r=await fetch(action,{method:'POST',headers:{'X-Ajax':'1'},
-      body:formDataWith(form,submitter)});
+      body:new URLSearchParams(formDataWith(form,submitter))});
     const ctype=r.headers.get('content-type')||'';
     if(!ctype.includes('application/json')){
       const text=await r.text();
+      if(!r.ok){ toast('تعذر التنفيذ ('+r.status+'): '
+        +text.replace(/<[^>]*>/g,' ').trim().slice(0,140)); return; }
       const doc=new DOMParser().parseFromString(text,'text/html');
       const fresh=doc.querySelector('main');
       if(fresh){ const y=window.scrollY;
@@ -220,8 +247,12 @@ document.addEventListener('submit', async (e)=>{
     if(name==='colour'&&submitter){
       const det=submitter.closest('details');
       if(det){ const sum=det.querySelector('summary');
-        const colour=act.split('|')[1];
-        if(colour&&colour!=='__custom__') sum.textContent=colour;
+        let colour=act.split('|')[1];
+        if(colour==='__custom__'){
+          const input=det.querySelector('input[name=custom_colour]');
+          colour=input?input.value.trim():'';
+        }
+        if(colour) sum.textContent=colour;
         det.removeAttribute('open');
         const card=submitter.closest('.photo-card');
         let next=card?card.nextElementSibling:null;
@@ -232,24 +263,25 @@ document.addEventListener('submit', async (e)=>{
       }
       return;
     }
-    if(name==='exclude'&&submitter){
-      const card=submitter.closest('.photo-card'); if(card) card.remove();
-      return;
+    if(name==='exclude'){
+      // تحديث مكانه بس عشان زر «رجوع» يظهر فورًا بعد الاستبعاد
+      await swapMain(location.pathname+location.search); return;
     }
     if(name==='category'&&submitter){
       submitter.parentElement.querySelectorAll('.cat-btn')
         .forEach(b=>b.classList.toggle('on',b===submitter)); return;
     }
     if(action.includes('/review-remove')||action.includes('/review-upload')){
-      const card=form.closest('.rev-card'); if(card) card.remove();
+      await swapMain(location.pathname+location.search);
       toast(action.includes('upload')?'راح لحالة الرفع':'اتحذف الموديل');
       return;
     }
-    if(name==='ignore_key'&&submitter){
-      const card=submitter.closest('.card'); if(card) card.remove(); return;
-    }
-    if(action.includes('/delete-rule')||action.includes('/unignore-text')){
-      const row=submitter.closest('.chan'); if(row) row.remove(); return;
+    if(name==='ignore_key'||action.includes('/unmerge')
+       ||action.includes('/delete-rule')||action.includes('/unignore-text')
+       ||action.includes('/review-undo')||action.includes('/review-retry')){
+      await swapMain(location.pathname+location.search);
+      if(name==='ignore_key') toast('اتجاهل النص');
+      return;
     }
     if(act==='prices'&&submitter){
       const old=submitter.textContent; submitter.textContent='اتحفظت ✓';
@@ -269,7 +301,8 @@ document.addEventListener('submit', async (e)=>{
       if(submitter) submitter.textContent='معتمد ✓';
       await swapMain(location.pathname+location.search); return;
     }
-    if(data.redirect) await swapMain(data.redirect);
+    if(data.redirect){ await swapMain(data.redirect);
+      history.pushState(null,'',data.redirect); }
   }catch(err){ toast('تعذر التنفيذ: '+err.message); }
 });
 function relTime(epoch){
@@ -301,6 +334,17 @@ async function pollProgress(){
       box.querySelector('.ptext').textContent=
         'بيحدّث: '+(p.current||'')+' — '+p.done+'/'+p.total+
         (p.errors&&p.errors.length?' — أخطاء: '+p.errors.length:'');
+      if(!box.querySelector('form[action="/refresh-stop"]')){
+        const f=document.createElement('form');
+        f.method='post'; f.action='/refresh-stop';
+        f.innerHTML='<input type="hidden" name="token">'
+          +'<input type="hidden" name="back">'
+          +'<button class="danger" type="submit">وقف التحديث</button>';
+        f.querySelector('[name=token]').value=box.dataset.csrf||'';
+        f.querySelector('[name=back]').value=
+          location.pathname+location.search;
+        box.querySelector('.bar-wrap').appendChild(f);
+      }
       progressTimer=setTimeout(pollProgress,800);
     } else if(sawRunning&&(p.state==='done'||p.state==='stopped')){
       sawRunning=false;
@@ -406,6 +450,7 @@ def page(title, body):
         for href, label, key in _NAV)
     return (f"<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">"
             f"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            f"<link rel=\"icon\" href=\"/cat/shoozy-logo.jpg\">"
             f"<title>{esc(title)}</title><style>{CSS}</style></head><body>"
             f"<header><img class=\"logo\" src=\"/cat/shoozy-logo.jpg\" alt=\"شوزي\">"
             f"<h1>شوزي</h1>"
@@ -495,7 +540,7 @@ def _lines_html(model):
     return "".join(parts)
 
 
-def _card(model, site_price, csrf, back):
+def _card(model, site_price, back):
     thumbs = model.get("thumb_files") or (
         [model["thumb_file"]] if model.get("thumb_file") else [])
     if thumbs:
@@ -552,12 +597,12 @@ def _card(model, site_price, csrf, back):
         f"</div>")
 
 
-def models_grid(models, site_prices, csrf, back, sticky_finish=False,
+def models_grid(models, site_prices, csrf, back,
                 show_prices=True, form_id='models-form'):
     """شبكة كارتين جنب بعض داخل نموذج واحد. الضم مخفي في قائمة
     بالضغط. حفظ أسعار الموقع في digest بس، وخلصت في شريطه الثابت؛
     المعاينة بلا خلصت وبلا حفظ أسعار."""
-    cards = "".join(_card(m, site_prices.get(m["key"]), csrf, back)
+    cards = "".join(_card(m, site_prices.get(m["key"]), back)
                     for m in models)
     merge_menu = ""
     if any(m.get("folder") == "دهب" and not m.get("merged_id")
@@ -594,8 +639,7 @@ def render_digest(models, folder, site_prices, csrf, progress):
               f"name=\"action\" value=\"finish\">خلصت</button></div>")
     return page("digest",
                 f"{progress_box(progress, csrf, back)}{sticky}"
-                + models_grid(models, site_prices, csrf, back,
-                              sticky_finish=True))
+                + models_grid(models, site_prices, csrf, back))
 
 
 def render_preview(channels, selected, models_by_channel, site_prices,
@@ -812,7 +856,7 @@ def _dot(colour):
     return f"<span class=\"dot\" style=\"background:{hexv};{frame}\"></span>"
 
 
-def _review_photo(item, photo, colours, csrf):
+def _review_photo(item, photo, colours):
     key = esc(item["key"])
     gold = item["folder"] == "دهب"
     colour_btn = ""
@@ -877,7 +921,7 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
                   else "بيتحلل…" if "pending" in (item["light"], item["strong"])
                   else "يدوي — التحليل وقع")
         visible = [p for p in item["photos"] if p.get("state") != "excluded"]
-        photos_html = "".join(_review_photo(item, p, colours, csrf)
+        photos_html = "".join(_review_photo(item, p, colours)
                               for p in visible)
         undo = (f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
                 f"formaction=\"/review-undo\">رجوع ({len(item['excluded_order'])})"

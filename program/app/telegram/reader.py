@@ -198,14 +198,6 @@ async def _check_access_async():
     return result
 
 
-def load_access():
-    if ACCESS_FILE.exists():
-        try:
-            return json.loads(ACCESS_FILE.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
-            return None
-    return None
-
 
 THUMB_MAX_PX = 600  # حد صورة المعاينة الأقصى بقرار صاحب البرنامج
 

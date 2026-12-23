@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-from app.config import BASE, DATA, ORIGINALS, PORT
+from app.config import DATA, ORIGINALS, PORT
 from app.rules import user_rules
 from app.rules.engine import load_rules
 from app.ai import providers
@@ -214,15 +214,39 @@ def make_handler(login_state, job=None,
             except Exception as e:
                 return self._error(str(e), 500)
 
+        def _form(self):
+            """قراءة جسم النموذج بصيغتيه: العادية وmultipart.
+
+            المتصفح لو بعت FormData خام توصل multipart، وقراءتها
+            بـ parse_qs وحدها تضيّع كل الخانات فيُرفض الطلب كله.
+            """
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length)
+            ctype = self.headers.get("Content-Type") or ""
+            if "multipart/form-data" not in ctype:
+                return parse_qs(raw.decode("utf-8", "replace"))
+            boundary = ctype.partition("boundary=")[2].strip().strip('"')
+            form = {}
+            if not boundary:
+                return form
+            for part in raw.split(("--" + boundary).encode()):
+                head, _, body = part.partition(b"\r\n\r\n")
+                if b'name="' not in head:
+                    continue
+                name = head.split(b'name="', 1)[1].split(b'"', 1)[0]
+                value = body[:-2] if body.endswith(b"\r\n") else body
+                form.setdefault(name.decode("utf-8", "replace"), []).append(
+                    value.decode("utf-8", "replace"))
+            return form
+
         def do_POST(self):
             u = urlparse(self.path)
             if not self._authed():
-                return self._send("غير مسجل", 403, "text/plain; charset=utf-8")
-            length = int(self.headers.get("Content-Length") or 0)
-            form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+                return self._error("غير مسجل — افتح البرنامج من اختصاره", 403)
+            form = self._form()
             if not secrets.compare_digest((form.get("token") or [""])[0],
                                           login_state.csrf_token()):
-                return self._send("رمز حماية غير صالح", 403, "text/plain; charset=utf-8")
+                return self._error("رمز حماية غير صالح — حدّث الصفحة وحاول تاني", 403)
             back = _safe_back((form.get("back") or ["/"])[0])
             try:
                 if u.path == "/refresh":

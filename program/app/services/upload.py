@@ -329,15 +329,3 @@ def start_upload(key, site=None):
     threading.Thread(target=run, daemon=True).start()
     return "uploading"
 
-
-def upload_approved(site=None):
-    """يرفع كل المعتمد اللي لسه ما اترفعش، واحد واحد، ويرجع النتائج."""
-    results = []
-    for item in selection.items():
-        if item.get("approved") and not item.get("uploaded_link"):
-            try:
-                results.append((item["key"], upload_item(item["key"], site),
-                                ""))
-            except UploadError as e:
-                results.append((item["key"], "", str(e)))
-    return results

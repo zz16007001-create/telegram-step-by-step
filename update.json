@@ -1,5 +1,5 @@
 {
-  "version": "2.2.1",
+  "version": "2.2.2",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -56,7 +56,7 @@
     },
     {
       "path": "app/services/catalog.py",
-      "sha256": "c35e4eb73b918c572adb5b3afa8ea513cee1c46a086dd2752605e60493dde745"
+      "sha256": "2bc5acec64d6d00f545392543b6af06454c34ab23c4cae84d0c7ef39b927853d"
     },
     {
       "path": "app/services/selection.py",
@@ -68,7 +68,7 @@
     },
     {
       "path": "app/services/upload.py",
-      "sha256": "a92f59d659841c2b7760c2d8c8d727c0b086c0d062aa140ca0e72f4696b9b579"
+      "sha256": "13166e9f96b7981cbaf3adcaabb62715f3f101df7696f2b216b34a97a23fca57"
     },
     {
       "path": "app/telegram/__init__.py",
@@ -80,7 +80,7 @@
     },
     {
       "path": "app/telegram/reader.py",
-      "sha256": "644febaa53a07e18067bed06aa86aecb11194686aff046777b9cfabcb29c825b"
+      "sha256": "539149b545eb7025d49e3487c6eacf3b11417e5c16ddb065dab5ea12fff1beea"
     },
     {
       "path": "app/web/__init__.py",
@@ -96,11 +96,11 @@
     },
     {
       "path": "app/web/server.py",
-      "sha256": "61c863ee9107315020bb6dc6c8f3c7554e948c60fbd50642be40e1459ee15f1b"
+      "sha256": "9891538569ed0fc39cffbdbe13f0833a63849599e9d348523514ce67cf979527"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "6f4a704e1b75b0d55caf84e1e22bd40cd02dbfb9f6d7fef90bc282c73a57cdd0"
+      "sha256": "e36d415c767f48126d387f62b1758638aa91db616c847d6d7efb0cfd92363422"
     },
     {
       "path": "termux/install.sh",
@@ -124,8 +124,8 @@
     },
     {
       "path": "VERSION",
-      "sha256": "fe650098093fad42070e8a2cacfb216a6c416af57bd26dd6ff479fef69f8bc71"
+      "sha256": "91930425f31d5132e78e0ad7195620e435121a2fdf87cf655f8323aa45ae0468"
     }
   ],
-  "signature": "3614b726cfc1083cbc2bdabc01f2723e882f9596b812dfc54416c080f31bd83691945ac659a75d2ee98aaa1f8a9a39d97fb3b5307d1a738fc09d460c63d57109"
+  "signature": "53da7ce5bf63e33353109ec09adfdf53841bf47aef840a52d8d7c4cbf3be16556c4c42f5218c6c141a40fa9fe681814714a445cf5cdbc8d9ffb28bc067b4af04"
 }
