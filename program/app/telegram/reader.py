@@ -355,6 +355,59 @@ def fetch_models(channel_id, days=1):
         return asyncio.run(_fetch_models_async(channel_id, days))
 
 
+async def _fetch_originals_async(model):
+    """يجيب صور الموديل المختار بحجمها الأصلي من تيليجرام، ويعمل نسخة
+    تحليل 800 ونسخة 256 مرتبطة كل واحدة بأصلها برقمه، فالمراجعة والرفع
+    على نفس الصورة بلا استبدال. يرجع قائمة صور مرتبة."""
+    from app.config import ORIGINALS
+    from app.telegram.client import get_client
+    _, channels = load_rules()
+    ch = channels.get(int(model["channel_id"]))
+    if ch is None:
+        raise ValueError("قناة خارج الـ88 — لا تُقرأ")
+    folder = ORIGINALS / model["key"].replace(":", "_")
+    folder.mkdir(parents=True, exist_ok=True)
+    photos = []
+    client = get_client()
+    await client.connect()
+    try:
+        if not await client.is_user_authorized():
+            raise RuntimeError("غير مسجل الدخول — شغّل أمر login أولًا")
+        entity = None
+        async for d in client.iter_dialogs():
+            if getattr(d.entity, "id", None) == ch.id:
+                entity = d.entity
+                break
+        if entity is None:
+            raise RuntimeError("لا وصول للقناة")
+        for i, msg_id in enumerate(model.get("photo_msg_ids") or [], 1):
+            orig = folder / f"{i:02d}-orig.jpg"
+            if not orig.exists() or orig.stat().st_size == 0:
+                msg = await client.get_messages(entity, ids=int(msg_id))
+                if msg is None:
+                    continue
+                await client.download_media(msg, file=str(orig))
+            if not orig.exists() or orig.stat().st_size == 0:
+                continue
+            entry = {"i": i, "msg_id": int(msg_id),
+                     "orig": str(orig.relative_to(ORIGINALS))}
+            for px in (800, 256):
+                copy = folder / f"{i:02d}-{px}.jpg"
+                if not copy.exists():
+                    copy.write_bytes(orig.read_bytes())
+                    _shrink_thumb(copy, px)
+                entry[f"img{px}"] = str(copy.relative_to(ORIGINALS))
+            photos.append(entry)
+    finally:
+        await client.disconnect()
+    return photos
+
+
+def fetch_originals(model):
+    with _lock:
+        return asyncio.run(_fetch_originals_async(model))
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "login":
         from app.telegram.client import login

@@ -10,11 +10,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from app.config import DATA, PORT
+from app.config import BASE, DATA, ORIGINALS, PORT
 from app.rules import user_rules
 from app.rules.engine import load_rules
-from app.services import catalog, self_update
+from app.services import catalog, selection, self_update
 from app.web import views
+from app.web.cat_icons import ICONS as CAT_ICONS
 from app.web.auth import COOKIE, COOKIE_MAX_AGE, LoginState
 
 
@@ -100,6 +101,9 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     folder = (q.get("folder") or ["الكل"])[0]
                     models = catalog.apply_merges(catalog.cached_models(
                         folder=None if folder == "الكل" else folder))
+                    chosen = selection.selected_keys()
+                    for m in models:
+                        m["selected"] = m["key"] in chosen
                     return self._send(views.render_digest(
                         models, folder, catalog.site_prices(), csrf, job.progress))
                 if u.path == "/preview":
@@ -109,6 +113,9 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     models = (catalog.apply_merges(
                         catalog.cached_models(channel_id=selected.id))
                         if selected else [])
+                    chosen = selection.selected_keys()
+                    for m in models:
+                        m["selected"] = m["key"] in chosen
                     return self._send(views.render_preview(
                         channels, selected, models, catalog.site_prices(),
                         csrf, job.progress,
@@ -138,6 +145,33 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                             break
                     return self._send(views.render_add_rule(
                         channel, caption, csrf, back, msg))
+                if u.path == "/review":
+                    selection.WORKER.wake()
+                    return self._send(views.render_review(
+                        selection.items(), catalog.site_prices(), csrf,
+                        selection.custom_colours(), selection.problems))
+                if u.path == "/api/review-state":
+                    state = [{k: x.get(k) for k in
+                              ("key", "light", "strong", "photos_ready",
+                               "name", "category", "approved")}
+                             for x in selection.items()]
+                    return self._send(json.dumps(state, ensure_ascii=False),
+                                      ctype="application/json; charset=utf-8")
+                if u.path.startswith("/orig/"):
+                    rel = u.path[len("/orig/"):]
+                    from urllib.parse import unquote
+                    path = (ORIGINALS / unquote(rel)).resolve()
+                    if (str(path).startswith(str(ORIGINALS.resolve()))
+                            and path.suffix == ".jpg" and path.is_file()):
+                        return self._send(path.read_bytes(), ctype="image/jpeg")
+                    return self._send("غير موجود", 404, "text/plain; charset=utf-8")
+                if u.path.startswith("/cat/"):
+                    import base64 as _b64
+                    name = Path(u.path).name
+                    if name in CAT_ICONS:
+                        return self._send(_b64.b64decode(CAT_ICONS[name]),
+                                          ctype="image/png")
+                    return self._send("غير موجود", 404, "text/plain; charset=utf-8")
                 if u.path == "/api/progress":
                     return self._send(json.dumps(job.progress, ensure_ascii=False),
                                       ctype="application/json; charset=utf-8")
@@ -190,11 +224,65 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     if action == "merge":
                         price = (form.get("merge_price") or [""])[0].strip() or None
                         catalog.merge_models(form.get("pick") or [], price)
+                    elif action == "finish":
+                        catalog.save_site_prices(
+                            {k[6:]: v[0] for k, v in form.items()
+                             if k.startswith("price_")})
+                        selection.WORKER.wake()
+                        return self._redirect("/review")
                     elif action == "prices":
                         catalog.save_site_prices(
                             {k[6:]: v[0] for k, v in form.items()
                              if k.startswith("price_")})
                     return self._redirect(back)
+                if u.path == "/select-toggle":
+                    catalog.save_site_prices(
+                        {k[6:]: v[0] for k, v in form.items()
+                         if k.startswith("price_")})
+                    model = catalog.model_by_key(
+                        (form.get("select_key") or [""])[0])
+                    if model is None:
+                        return self._error("موديل غير موجود", 404)
+                    selection.toggle(model)
+                    return self._redirect(back)
+                if u.path == "/review-photo":
+                    key = (form.get("key") or [""])[0]
+                    if form.get("exclude"):
+                        selection.set_photo(
+                            key, int(form["exclude"][0]), state="excluded")
+                    elif form.get("colour"):
+                        i, _, colour = form["colour"][0].partition("|")
+                        if colour == "__custom__":
+                            colour = (form.get("custom_colour") or [""])[0].strip()
+                        if colour:
+                            selection.set_photo(key, int(i), colour=colour)
+                    return self._redirect("/review")
+                if u.path == "/review-undo":
+                    selection.undo_exclude((form.get("key") or [""])[0])
+                    return self._redirect("/review")
+                if u.path == "/review-data":
+                    key = (form.get("key") or [""])[0]
+                    if form.get("category"):
+                        selection.edit_data(key, category=form["category"][0])
+                    else:
+                        sizes = [int(v) for v in form.get("size") or []]
+                        if not sizes:
+                            text = (form.get("sizes_text") or [""])[0]
+                            sizes = [t.strip() for t in
+                                     text.replace("،", ",").split(",") if t.strip()]
+                        selection.edit_data(
+                            key, name=(form.get("name") or [""])[0].strip(),
+                            code=(form.get("code") or [""])[0].strip() or None,
+                            sizes=sizes)
+                        price = (form.get("site_price") or [""])[0]
+                        catalog.save_site_prices({key: price})
+                    return self._redirect("/review")
+                if u.path == "/review-approve":
+                    try:
+                        selection.approve((form.get("key") or [""])[0])
+                    except ValueError as e:
+                        return self._error(str(e))
+                    return self._redirect("/review")
                 if u.path == "/unmerge":
                     catalog.unmerge((form.get("merge_id") or [""])[0])
                     return self._redirect(back)
@@ -231,9 +319,11 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     user_rules.delete_rule((form.get("rule_id") or [""])[0])
                     return self._redirect("/more")
                 if u.path == "/settings":
-                    catalog.save_settings(
-                        {"refresh_days": (form.get("refresh_days")
-                                          or ["1"])[0]})
+                    catalog.save_settings({
+                        "refresh_days": (form.get("refresh_days") or ["1"])[0],
+                        **{f: (form.get(f) or [""])[0] for f in
+                           ("gemini_key", "light_model", "strong_model",
+                            "backup_key", "backup_model")}})
                     return self._redirect("/more")
                 if u.path in ("/update-check", "/update-apply"):
                     manifest, message = update_check()

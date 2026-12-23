@@ -1,4 +1,4 @@
-"""عرض الواجهة: أبيض في لبني، كارتين موديلات جنب بعض.
+"""عرض الواجهة: كريمي وأخضر غامق زي صفحة المراجعة النهائية، كارتين جنب بعض.
 
 الكارت بلا شرح بجانب الاستخراجات: سطور التاجر كما كُتبت، عدد الصور
 على الصورة من تحت، الضغط على الصورة لبوست تيليجرام، زر الكابشن
@@ -8,46 +8,47 @@
 import html
 from urllib.parse import quote
 
-from app.config import FOLDERS, VERSION
+from app.config import (BAG_CATS, COLOUR_HEX, FOLDERS, GOLD_CATS,
+                        REVIEW_COLOURS, SHOE_CATS, VERSION)
 from app.rules.user_rules import FIELD_AR
 
 STATUS_AR = {"accepted": "مقبول", "review": "مراجعة", "excluded": "مستبعد"}
 
 CSS = """
-*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#eef5fc;color:#0d2b45}
-header{background:linear-gradient(135deg,#1565c0,#42a5f5);color:#fff;padding:14px 16px}
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f7f3ea;color:#2b2b26}
+header{background:linear-gradient(135deg,#2f5d3a,#3d7350);color:#fff;padding:14px 16px}
 header h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.92}
-nav{display:flex;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #cfe3f5;flex-wrap:wrap}
-nav a{color:#1565c0;font-weight:700;text-decoration:none;padding:6px 12px;border-radius:999px;background:#e3f0fb}
+nav{display:flex;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #e3dccb;flex-wrap:wrap}
+nav a{color:#2f5d3a;font-weight:700;text-decoration:none;padding:6px 12px;border-radius:999px;background:#eef0e4}
 main{padding:8px;max-width:900px;margin:auto}h2{font-size:17px;margin:16px 0 8px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.card{background:#fff;border:1px solid #cfe3f5;border-radius:12px;padding:6px;overflow:hidden}
-.photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#dcecf9;display:block}
-.noimg{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;background:#dcecf9;border-radius:10px;color:#567}
-.count{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(13,43,69,.82);color:#fff;
+.card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden}
+.photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#efe9da;display:block}
+.noimg{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;background:#efe9da;border-radius:10px;color:#7a7568}
+.count{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(43,43,38,.82);color:#fff;
 padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700}
 .card-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 2px 2px}
 .accepted{background:#e0f2e4;color:#146c2e}.review{background:#fff3cd;color:#8a6d00}.excluded{background:#f3d9d9;color:#8c1d1d}
 .lines{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;align-items:flex-start;font-size:14px;line-height:1.55;font-weight:600;word-break:break-word;margin:0 2px}
 .price-lines{display:flex;flex-direction:column;align-items:flex-start}
-.price-line{color:#c62828;font-weight:800}
+.price-line{color:#d92d20;font-weight:800}
 .code-line{margin-inline-start:auto;text-align:left}
 .size-line{margin-inline:auto}
-.meta{font-size:12px;color:#567;line-height:1.5}
-button,.btn{background:#1565c0;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;
+.meta{font-size:12px;color:#7a7568;line-height:1.5}
+button,.btn{background:#2f5d3a;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;
 font-weight:700;cursor:pointer;display:inline-block;text-decoration:none}
-button.secondary,.btn.secondary{background:#e3f0fb;color:#1565c0}
-button.danger{background:#c62828}input,select,textarea{font-size:15px;padding:8px;border:1px solid #b9d4ee;border-radius:8px;width:100%}
+button.secondary,.btn.secondary{background:#eef0e4;color:#2f5d3a}
+button.danger{background:#d92d20}input,select,textarea{font-size:15px;padding:8px;border:1px solid #d8d0bc;border-radius:8px;width:100%}
 label{font-size:14px;font-weight:600;display:block;margin:10px 0 4px}
-details{margin-top:4px}summary{cursor:pointer;color:#1565c0;font-weight:700;font-size:13px}
-pre{white-space:pre-wrap;word-break:break-word;background:#f4f9fe;border:1px solid #dcecf9;border-radius:8px;
+details{margin-top:4px}summary{cursor:pointer;color:#2f5d3a;font-weight:700;font-size:13px}
+pre{white-space:pre-wrap;word-break:break-word;background:#fbf8f1;border:1px solid #efe9da;border-radius:8px;
 padding:10px;font-family:inherit;font-size:14px;line-height:1.7}
 .chan{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;background:#fff;
-border:1px solid #cfe3f5;border-radius:10px;margin:6px 0}.chan label{margin:0;display:flex;gap:8px;align-items:center}
-.chan input{width:auto}.ok{color:#146c2e}.bad{color:#8c1d1d}.small{font-size:13px;color:#567}
-.bar{height:14px;background:#dcecf9;border-radius:999px;overflow:hidden;margin:8px 0}
-.bar i{display:block;height:100%;background:#1565c0;width:0;transition:width .4s}
+border:1px solid #e3dccb;border-radius:10px;margin:6px 0}.chan label{margin:0;display:flex;gap:8px;align-items:center}
+.chan input{width:auto}.ok{color:#146c2e}.bad{color:#8c1d1d}.small{font-size:13px;color:#7a7568}
+.bar{height:14px;background:#efe9da;border-radius:999px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:#2f5d3a;width:0;transition:width .4s}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .pick{display:flex;gap:4px;align-items:center;font-size:13px;font-weight:600;margin:0}.pick input{width:auto}
 .card-foot{position:relative;margin-top:4px}.card-foot details{margin-top:0}
@@ -56,6 +57,38 @@ border:1px solid #cfe3f5;border-radius:10px;margin:6px 0}.chan label{margin:0;di
 button.ignore-btn{margin-inline-start:auto;padding:4px 10px;font-size:12px;border-radius:8px}
 .card-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .site-price{display:flex;gap:4px;align-items:center;flex:1;min-width:130px;font-size:13px;font-weight:600}.site-price input{flex:1;padding:6px;font-size:14px}
+.pill{display:inline-block;padding:2px 12px;border-radius:999px;font-weight:700;font-size:14px}
+.pill.blue{background:#dbe7fb;color:#1c4ed8}.pill.green{background:#dcefe0;color:#146c2e}
+.pill.red{background:#fbe3e0;color:#d92d20}.pill.beige{background:#efe6d2;color:#4a3b22}
+.rev-card{background:#fbf8f1;border:1px solid #e3dccb;border-radius:16px;padding:10px;margin:12px 0}
+.rev-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rev-name{font-size:19px;font-weight:800;margin:0}
+.cat-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.cat-btn{background:#fff;color:#2b2b26;border:1px solid #e3dccb;border-radius:12px;padding:5px 8px;
+display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;min-width:52px}
+.cat-btn img{width:26px;height:26px;object-fit:contain}
+.cat-btn.on{background:#2f5d3a;color:#fff;border-color:#2f5d3a}
+.photo-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.photo-card{background:#fff;border-radius:12px;padding:5px;box-shadow:0 2px 8px rgba(74,59,34,.16);position:relative}
+.photo-card img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block}
+.photo-card .num{position:absolute;top:10px;inset-inline-start:10px;background:rgba(43,43,38,.8);
+color:#fff;border-radius:999px;padding:0 8px;font-size:12px;font-weight:700}
+button.exclude{position:absolute;top:6px;inset-inline-end:6px;background:#d92d20;color:#fff;
+width:34px;height:34px;border-radius:50%;padding:0;font-size:17px;line-height:1}
+.colour-btn{width:100%;margin-top:5px;background:#fff;color:#2b2b26;border:1px solid #e3dccb;
+display:flex;align-items:center;gap:7px;justify-content:center}
+.dot{width:18px;height:18px;border-radius:50%;border:1px solid #999;display:inline-block;flex:none}
+.colour-menu{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.colour-menu button{background:#fff;color:#2b2b26;border:1px solid #e3dccb;padding:6px 2px;
+display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
+.colour-menu button.on{outline:2px solid #2f5d3a}
+.size-row{display:flex;gap:6px;flex-wrap:wrap}.size-row label{margin:0}
+.size-row input{display:none}.size-row span{display:inline-block;padding:7px 12px;border-radius:999px;
+border:1px solid #d8d0bc;background:#fff;font-weight:700}
+.size-row input:checked+span{background:#2f5d3a;color:#fff}
+.approve-bar{position:sticky;bottom:0;background:#f7f3ea;padding:6px 0}
+.approve-bar button{width:100%;padding:11px}
+button.selected-btn{background:#2f5d3a}
 .thumbs{display:grid;grid-template-columns:1fr;gap:4px}.thumbs.multi{grid-template-columns:1fr 1fr}.thumbs img{width:100%}
 """
 
@@ -80,6 +113,17 @@ async function pollProgress(){
   }catch(e){ setTimeout(pollProgress,1500); }
 }
 document.addEventListener('DOMContentLoaded',pollProgress);
+let revState=null;
+async function pollReview(){
+  const box=document.getElementById('review-state'); if(!box) return;
+  try{
+    const r=await fetch('/api/review-state'); const t=await r.text();
+    if(revState===null) revState=t;
+    else if(t!==revState && !document.querySelector('details[open]')) location.reload();
+  }catch(e){}
+  setTimeout(pollReview,4000);
+}
+document.addEventListener('DOMContentLoaded',pollReview);
 """
 
 
@@ -94,6 +138,7 @@ def page(title, body):
             f"<header><h1>شوزي — الموديلات</h1>"
             f"<p>الإصدار {esc(VERSION)} — أسعار التجار على هاتفك فقط ولا تُنشر</p></header>"
             f"<nav><a href=\"/\">الموديلات</a><a href=\"/preview\">المعاينة</a>"
+            f"<a href=\"/review\">المراجعة</a>"
             f"<a href=\"/channels\">القنوات والتحديث</a><a href=\"/more\">المزيد</a></nav>"
             f"<main>{body}</main><script>{JS}</script></body></html>")
 
@@ -186,6 +231,11 @@ def _card(model, site_price, csrf, back):
         pick = (f"<label class=\"pick\"><input type=\"checkbox\" name=\"pick\" "
                 f"value=\"{esc(model['key'])}\"> اختيار للضم</label>"
                 if model.get("folder") == "دهب" else "")
+    chosen = model.get("selected")
+    select_btn = (
+        f"<button class=\"{'selected-btn' if chosen else 'secondary'}\" type=\"submit\" "
+        f"formaction=\"/select-toggle\" name=\"select_key\" "
+        f"value=\"{esc(model['key'])}\">{'مختار ✓' if chosen else 'اختر'}</button>")
     return (
         f"<div class=\"card\">{photo}"
         f"<div class=\"card-head\"><span class=\"badge {model['status']}\">{STATUS_AR[model['status']]}</span>"
@@ -194,7 +244,7 @@ def _card(model, site_price, csrf, back):
         f"<div class=\"card-controls\">"
         f"<div class=\"site-price\"><span>سعر الموقع</span>"
         f"<input type=\"number\" inputmode=\"numeric\" name=\"price_{esc(model['key'])}\" "
-        f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div></div>"
+        f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div>{select_btn}</div>"
         + (f"<div class=\"row\">{action}</div>" if action else "")
         + f"<div class=\"card-foot\"><details><summary>نص التاجر</summary>"
           f"<pre>{esc(model.get('caption') or '')}</pre>{ignore}</details>{pick}</div>"
@@ -219,7 +269,8 @@ def models_grid(models, site_prices, csrf, back):
         f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">"
         f"<div class=\"row\">{merge_bar}"
         f"<button class=\"secondary\" type=\"submit\" name=\"action\" value=\"prices\">"
-        f"حفظ أسعار الموقع</button></div>"
+        f"حفظ أسعار الموقع</button>"
+        f"<button type=\"submit\" name=\"action\" value=\"finish\">خلصت — المراجعة</button></div>"
         f"<div class=\"grid\">{cards}</div></form>")
 
 
@@ -363,3 +414,128 @@ def render_more(settings, user_rules, channels, csrf, update_msg="",
                 f"<button type=\"submit\">حدّث دلوقتي</button></form></div>"
                 f"<h2>قواعدي المضافة</h2>{rule_rows}"
                 f"<h2>النصوص المتجاهلة</h2>{ignored_rows}")
+
+
+# ---------- صفحة المراجعة بالتصميم النهائي المعتمد ----------
+
+CAT_ICON = {
+    "كوتشي": "sub-kotshi.png", "شوز": "sub-shoes.png",
+    "هيلز": "sub-heels.png", "صابو": "sub-sabo.png",
+    "سليبر": "sub-slipper.png", "هاف بوت": "sub-halfboot.png",
+    "شنط شولدر": "sub-bag-shoulder.png", "كروس": "sub-bag-cross.png",
+    "شنطة كبيرة": "icon-bag.png", "ميني": "icon-bag.png",
+    "بوك & محفظة": "sub-wallet.png", "خاتم": "sub-gold-ring.png",
+    "سلسلة": "sub-gold-necklace.png", "اسورة": "sub-gold-bracelet.png",
+    "حلق": "sub-gold-earring.png"}
+CAT_SHORT = {"هيلز": "هيل", "شنط شولدر": "شولدر",
+             "شنطة كبيرة": "كبيرة", "بوك & محفظة": "بوك"}
+
+
+def _dot(colour):
+    hexv = COLOUR_HEX.get(colour, "#cbd5e1")
+    frame = "border:2px solid #2b2b26" if colour == "أبيض" else ""
+    return f"<span class=\"dot\" style=\"background:{hexv};{frame}\"></span>"
+
+
+def _review_photo(item, photo, colours, csrf):
+    key = esc(item["key"])
+    gold = item["folder"] == "دهب"
+    colour_btn = ""
+    if not gold:
+        current = photo.get("colour") or ""
+        menu = "".join(
+            f"<button type=\"submit\" formaction=\"/review-photo\" "
+            f"name=\"colour\" value=\"{photo['i']}|{esc(c)}\" "
+            f"class=\"{'on' if c == current else ''}\">{_dot(c)}{esc(c)}</button>"
+            for c in colours)
+        colour_btn = (
+            f"<details><summary class=\"colour-btn btn\">"
+            f"{_dot(current) if current else ''}{esc(current or 'اختر اللون')}</summary>"
+            f"<div class=\"colour-menu\">{menu}</div>"
+            f"<div class=\"row\"><input name=\"custom_colour\" "
+            f"placeholder=\"لون تاني؟ اكتب اسمه\">"
+            f"<button class=\"secondary\" type=\"submit\" "
+            f"formaction=\"/review-photo\" name=\"colour\" value=\"{photo['i']}|__custom__\">"
+            f"اعتمد</button></div></details>")
+    return (
+        f"<div class=\"photo-card\">"
+        f"<img src=\"/orig/{quote(photo['img800'])}\" alt=\"\">"
+        f"<span class=\"num\">{photo['i']}</span>"
+        f"<button class=\"exclude\" type=\"submit\" formaction=\"/review-photo\" "
+        f"name=\"exclude\" value=\"{photo['i']}\" title=\"استبعد\">✕</button>"
+        f"{colour_btn}</div>")
+
+
+def render_review(items, site_prices, csrf, custom_colours, problems_fn):
+    if not items:
+        return page("المراجعة",
+                    "<h2>المراجعة</h2><p class=\"meta\">لا موديلات مختارة بعد — "
+                    "اختر من الموديلات أو المعاينة، والتحليل يبدأ من أول اختيار.</p>")
+    colours = list(REVIEW_COLOURS) + [c for c in custom_colours
+                                      if c not in REVIEW_COLOURS]
+    done = sum(1 for x in items if x.get("approved"))
+    parts = [f"<h2>المراجعة</h2><p class=\"meta\">"
+             f"<span class=\"pill beige\">اعتمدت {done} من {len(items)}</span></p>"
+             f"<div id=\"review-state\"></div>"]
+    for item in items:
+        key = esc(item["key"])
+        cats = {"احذية": SHOE_CATS, "شنط": BAG_CATS,
+                "دهب": GOLD_CATS}.get(item["folder"], ())
+        cat_btns = "".join(
+            f"<button class=\"cat-btn {'on' if item.get('category') == c else ''}\" "
+            f"type=\"submit\" formaction=\"/review-data\" name=\"category\" "
+            f"value=\"{esc(c)}\"><img src=\"/cat/{CAT_ICON[c]}\" alt=\"\">"
+            f"{esc(CAT_SHORT.get(c, c))}</button>" for c in cats)
+        sizes = item.get("sizes") or []
+        sizes_pill = (f"<span class=\"pill green\">{esc('، '.join(str(x) for x in sizes))}</span>"
+                      if sizes else "")
+        price = site_prices.get(item["key"]) or ""
+        status = ("معتمد ✓" if item.get("approved") else
+                  "جاهز" if item["light"] == "done" and item["strong"] == "done"
+                  else "بيتحلل…" if "pending" in (item["light"], item["strong"])
+                  else "يدوي — التحليل وقع")
+        visible = [p for p in item["photos"] if p.get("state") != "excluded"]
+        photos_html = "".join(_review_photo(item, p, colours, csrf)
+                              for p in visible)
+        undo = (f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
+                f"formaction=\"/review-undo\">رجوع ({len(item['excluded_order'])})"
+                f"</button></div>" if item["excluded_order"] else "")
+        size_btns = ""
+        if item["folder"] == "احذية":
+            size_btns = ("<label>المقاسات</label><div class=\"size-row\">" + "".join(
+                f"<label><input type=\"checkbox\" name=\"size\" value=\"{n}\" "
+                f"{'checked' if n in sizes else ''}><span>{n}</span></label>"
+                for n in range(37, 44)) + "</div>")
+        probs = problems_fn(item)
+        parts.append(
+            f"<form method=\"post\" action=\"/review-approve\" class=\"rev-card\">"
+            f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+            f"<input type=\"hidden\" name=\"key\" value=\"{key}\">"
+            f"<div class=\"rev-head\"><p class=\"rev-name\">"
+            f"{esc(item.get('name') or 'الاسم لسه بيتحلل')}</p>"
+            f"<details><summary class=\"btn secondary\">وصف التاجر</summary>"
+            f"<pre>{esc(item.get('caption') or '')}</pre></details></div>"
+            + (f"<p><span class=\"pill blue\">{esc(item['code'])}</span></p>"
+               if item.get("code") else "")
+            + (f"<p>{sizes_pill}</p>" if sizes_pill else "")
+            + f"<p><span class=\"pill red\">{esc(price)} جنيه</span> "
+              f"<span class=\"meta\">{esc(status)}</span></p>"
+              f"<div class=\"cat-row\">{cat_btns}</div>"
+            + (f"<p class=\"meta\">{esc(item['error'])}</p>" if item.get("error") else "")
+            + (f"<div class=\"photo-grid\">{photos_html}</div>{undo}"
+               if item["photos_ready"] else
+               "<p class=\"meta\">الصور الأصلية لسه بتتجاب…</p>")
+            + f"<details><summary>عدّل البيانات</summary>"
+              f"<label>الاسم</label><input name=\"name\" value=\"{esc(item.get('name') or '')}\">"
+              f"<label>الكود</label><input name=\"code\" value=\"{esc(item.get('code') or '')}\">"
+              f"<label>سعر الموقع</label><input type=\"number\" name=\"site_price\" "
+              f"value=\"{esc(price)}\">{size_btns}"
+              f"<label>مقاسات/أبعاد مكتوبة</label><input name=\"sizes_text\" "
+              f"value=\"{esc('، '.join(str(x) for x in sizes))}\">"
+              f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
+              f"formaction=\"/review-data\">حفظ البيانات</button></div></details>"
+            + (f"<p class=\"bad\">{esc('؛ '.join(probs))}</p>" if probs else "")
+            + f"<div class=\"approve-bar\"><button type=\"submit\">"
+              f"{'معتمد ✓' if item.get('approved') else 'اعتمد الموديل'}</button></div>"
+              f"</form>")
+    return page("المراجعة", "".join(parts))

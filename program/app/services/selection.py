@@ -1,0 +1,301 @@
+"""الاختيار والتسعير والمراجعة: التحليل يبدأ من أول اختيار في الخلفية.
+
+الأضعف للاسم والقسم بصورة 256، والأقوى للمجمعة وصورة واحدة لكل لون
+دفعات 5 وينزل لأصغر عند الوقوع ويعيد اللي وقع وينزل للبديل. الدهب
+من غير ألوان ولا مجمعة. أي قرار يدوي مقفول: تحليل وصل بعدين لا يغيره،
+يتطبق بس على اللي لسه ما اتلمسش. المراجعة تفتح من غير انتظار الكل،
+وكل موديل يجهز يتعلم جاهز. لا رفع هنا — الرفع قسم لاحق بعد الاعتماد.
+"""
+import threading
+import time
+
+from app.ai import providers
+from app.config import DATA, ORIGINALS
+from app.core.storage import JsonStore
+from app.services import catalog
+
+STORE = JsonStore(DATA / "selection.json", {"items": [], "custom_colours": []})
+LIGHT_BATCH = 11   # كما اختُبر: طلب 11 موديل عند الأضعف ثوانٍ
+STRONG_BATCH = 5   # دفعات 5 عند الأقوى، وتنزل عند الوقوع
+
+
+def items():
+    return STORE.read().get("items", [])
+
+
+def custom_colours():
+    return STORE.read().get("custom_colours", [])
+
+
+def _save(fn):
+    return STORE.update(fn)
+
+
+def _find(state, key):
+    return next((x for x in state["items"] if x["key"] == key), None)
+
+
+def is_selected(key):
+    return any(x["key"] == key for x in items())
+
+
+def selected_keys():
+    return {x["key"] for x in items()}
+
+
+def toggle(model):
+    """اختيار/إلغاء من الموديلات أو المعاينة. الاختيار يبدأ التحليل فورًا."""
+    if is_selected(model["key"]):
+        _save(lambda s: {**s, "items": [x for x in s["items"]
+                                        if x["key"] != model["key"]]})
+        return False
+    item = {"key": model["key"], "folder": model.get("folder"),
+            "code": model.get("code"), "caption": model.get("caption") or "",
+            "link": model.get("link"), "sizes": model.get("sizes") or [],
+            "size_display": model.get("size_display"),
+            "merchant_prices": model.get("prices") or [],
+            "photo_msg_ids": model.get("photo_msg_ids") or [],
+            "channel_id": model.get("channel_id"),
+            "name": "", "category": "", "name_locked": False,
+            "category_locked": False, "photos": [], "photos_ready": False,
+            "light": "pending", "strong": "pending" if model.get("folder") != "دهب" else "done",
+            "approved": False, "excluded_order": [], "error": ""}
+    _save(lambda s: {**s, "items": s["items"] + [item]})
+    WORKER.wake()
+    return True
+
+
+def _update_item(key, fn):
+    def apply(state):
+        item = _find(state, key)
+        if item is not None:
+            fn(item)
+        return state
+    return _save(apply)
+
+
+# ---------- قرارات يدوية مقفولة ----------
+
+def set_photo(key, i, state=None, colour=None):
+    def fn(item):
+        for p in item["photos"]:
+            if p["i"] == i:
+                if state is not None:
+                    p["state"] = state
+                    p["locked"] = True
+                    order = [x for x in item["excluded_order"] if x != i]
+                    if state == "excluded":
+                        order.append(i)
+                    item["excluded_order"] = order
+                if colour is not None:
+                    p["colour"] = colour
+                    p["colour_locked"] = True
+                    if colour:
+                        p["state"] = "selected"
+                        p["locked"] = True
+    _update_item(key, fn)
+    if colour:
+        _save(lambda s: {**s, "custom_colours": s["custom_colours"] +
+                         ([colour] if colour not in s["custom_colours"] else [])})
+
+
+def undo_exclude(key):
+    def fn(item):
+        if item["excluded_order"]:
+            i = item["excluded_order"].pop()
+            for p in item["photos"]:
+                if p["i"] == i:
+                    p["state"] = "selected"
+                    p["locked"] = True
+    _update_item(key, fn)
+
+
+def edit_data(key, name=None, code=None, sizes=None, category=None):
+    """تعديل يدوي يقفل الاسم/القسم فلا يغيرهما تحليل وصل بعدين."""
+    def fn(item):
+        if name is not None:
+            item["name"], item["name_locked"] = name, True
+        if code is not None:
+            item["code"] = code
+        if sizes is not None:
+            item["sizes"] = sizes
+        if category is not None:
+            item["category"], item["category_locked"] = category, True
+    _update_item(key, fn)
+
+
+def problems(item):
+    sel = [p for p in item["photos"] if p.get("state") == "selected"]
+    out = []
+    if not item["photos_ready"]:
+        out.append("الصور لسه بتتجاب")
+    if not sel:
+        out.append("مفيش صورة مختارة")
+    if len(sel) > 8:
+        out.append(f"المختار {len(sel)} والموقع آخره 8")
+    if item["folder"] != "دهب":
+        seen, no_colour = set(), 0
+        for p in sel:
+            c = (p.get("colour") or "").strip()
+            if not c:
+                no_colour += 1
+            elif c in seen:
+                out.append(f"لون «{c}» مختار في صورتين")
+            else:
+                seen.add(c)
+        if no_colour:
+            out.append(f"{no_colour} صورة مختارة من غير لون")
+    if not (item.get("name") or "").strip():
+        out.append("الاسم ناقص")
+    if not (item.get("category") or "").strip():
+        out.append("القسم ناقص")
+    return out
+
+
+def approve(key):
+    item = next((x for x in items() if x["key"] == key), None)
+    if item is None:
+        raise ValueError("موديل غير مختار")
+    probs = problems(item)
+    if probs:
+        raise ValueError("؛ ".join(probs))
+    _update_item(key, lambda x: x.update(approved=True))
+    return True
+
+
+# ---------- تطبيق نتائج التحليل بلا لمس المقفول ----------
+
+def apply_light(results):
+    def fn(state):
+        for key, r in results.items():
+            item = _find(state, key)
+            if item is None:
+                continue
+            if r.get("name") and not item["name_locked"]:
+                item["name"] = r["name"]
+            if r.get("category") and not item["category_locked"]:
+                item["category"] = r["category"]
+            item["light"] = "done"
+        return state
+    _save(fn)
+
+
+def apply_strong(results):
+    def fn(state):
+        for key, r in results.items():
+            item = _find(state, key)
+            if item is None or item["folder"] == "دهب":
+                continue
+            combined, keep = set(r.get("combined") or []), set(r.get("keep") or [])
+            for p in item["photos"]:
+                if p.get("locked"):
+                    continue  # قرار يدوي مقفول لا يغيره تحليل وصل بعدين
+                if p["i"] in combined or (keep and p["i"] not in keep):
+                    p["state"] = "excluded"
+                    if p["i"] not in item["excluded_order"]:
+                        item["excluded_order"].append(p["i"])
+                elif p["i"] in keep:
+                    p["state"] = "selected"
+            item["strong"] = "done"
+        return state
+    _save(fn)
+
+
+# ---------- عامل الخلفية ----------
+
+class Worker:
+    """طابور محفوظ في الحالة نفسها: اللي خلص ما يتعادش، واللي وقع
+    يتعاد بدفعة أصغر ثم ينزل للبديل، وآخر حاجة يدوي في المراجعة."""
+
+    def __init__(self, fetch_originals=None, light_fn=None, strong_fn=None,
+                 sleep=time.sleep, autostart=True):
+        self._fetch = fetch_originals
+        self._light = light_fn or providers.name_category
+        self._strong = strong_fn or providers.combined_keep
+        self._sleep = sleep
+        self._autostart = autostart
+        self._wake = threading.Event()
+        self._thread = None
+        self._lock = threading.Lock()
+
+    def wake(self):
+        if not self._autostart:
+            return
+        self._wake.set()
+        with self._lock:
+            if not self._thread or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._loop, daemon=True)
+                self._thread.start()
+
+    def _loop(self):
+        while True:
+            self._wake.wait(timeout=30)
+            self._wake.clear()
+            try:
+                self.run_once()
+            except Exception:
+                pass  # حالة كل موديل محفوظة؛ المراجعة لا تقف أبدًا
+
+    def _fetch_photos(self, item):
+        if self._fetch is not None:
+            return self._fetch(item)
+        from app.telegram.reader import fetch_originals
+        return fetch_originals(item)
+
+    def run_once(self):
+        settings = catalog.settings()
+        # 1) الصور الأصلية أولًا، مرتبطة بنسخ تحليلها
+        for item in items():
+            if not item["photos_ready"]:
+                try:
+                    photos = self._fetch_photos(item)
+                    for p in photos:
+                        p.update(state="selected", colour="",
+                                 locked=False, colour_locked=False)
+                    _update_item(item["key"], lambda x, ph=photos: x.update(
+                        photos=ph, photos_ready=True, error=""))
+                except Exception as e:
+                    _update_item(item["key"],
+                                 lambda x, e=e: x.update(error=str(e)))
+        # 2) الأضعف: اسم وقسم بصورة 256
+        pending = [x for x in items() if x["light"] == "pending"
+                   and x["photos_ready"]]
+        for start in range(0, len(pending), LIGHT_BATCH):
+            batch = pending[start:start + LIGHT_BATCH]
+            payload = [{"key": x["key"], "folder": x["folder"],
+                        "caption": x["caption"],
+                        "image256": str(ORIGINALS / x["photos"][0]["img256"])
+                        if x["photos"] else None} for x in batch]
+            try:
+                apply_light(self._light(settings, payload))
+            except providers.ProviderError:
+                for x in batch:  # وقع: يدوي في المراجعة، بلا انتظار
+                    _update_item(x["key"], lambda it: it.update(light="failed"))
+        # 3) الأقوى: مجمعة وصورة لكل لون، دفعات 5 تنزل عند الوقوع
+        pending = [x for x in items() if x["strong"] == "pending"
+                   and x["photos_ready"] and x["folder"] != "دهب"]
+        self._run_strong(settings, pending, STRONG_BATCH, backup=False)
+
+    def _run_strong(self, settings, pending, size, backup):
+        if not pending:
+            return
+        for start in range(0, len(pending), size):
+            batch = pending[start:start + size]
+            payload = [{"key": x["key"],
+                        "images800": [str(ORIGINALS / p["img800"])
+                                      for p in x["photos"]]} for x in batch]
+            try:
+                apply_strong(self._strong(settings, payload, backup=backup))
+            except providers.ProviderError:
+                if size > 1:  # ينزل لأصغر ويعيد اللي وقع
+                    self._sleep(2)
+                    self._run_strong(settings, batch, max(1, size // 2), backup)
+                elif not backup:  # ينزل للخدمة البديلة
+                    self._run_strong(settings, batch, 1, backup=True)
+                else:  # الكل وقع: يدوي في المراجعة
+                    for x in batch:
+                        _update_item(x["key"],
+                                     lambda it: it.update(strong="failed"))
+
+
+WORKER = Worker()

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.3",
+  "version": "2.1.0",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -7,8 +7,16 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
+      "path": "app/ai/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/ai/providers.py",
+      "sha256": "2e6ff6deeb7a24d4d3f87d6e7c1d64e977bbf4221215e8db69f5caf064788b4e"
+    },
+    {
       "path": "app/config.py",
-      "sha256": "c16be82791acae8f9cab9cbbee7ed851a315104347b46b71dee77fb9c22ae19d"
+      "sha256": "4c5b409ab698878e064a0bd399ee32e10c82367cb5c1d61b2c44321652aa1fbf"
     },
     {
       "path": "app/core/__init__.py",
@@ -44,7 +52,11 @@
     },
     {
       "path": "app/services/catalog.py",
-      "sha256": "acf6dfb7a0e07ff77f02703905198bfe65426fe37d5cec16681104f8c68a129e"
+      "sha256": "e480a06e94f0f73e92a6bb4401955007642212a75cccea90ac2c5c2ff65646cd"
+    },
+    {
+      "path": "app/services/selection.py",
+      "sha256": "9c5445e56fd1211130248cae55acd3e10993f3a6cf38c3fcfc5714e7874c5fe5"
     },
     {
       "path": "app/services/self_update.py",
@@ -60,7 +72,7 @@
     },
     {
       "path": "app/telegram/reader.py",
-      "sha256": "8aed7d925c858320126cc6e88c0e9219f040ea79792dcb40f8396398a0f812d2"
+      "sha256": "644febaa53a07e18067bed06aa86aecb11194686aff046777b9cfabcb29c825b"
     },
     {
       "path": "app/web/__init__.py",
@@ -71,12 +83,16 @@
       "sha256": "13f97bdbba57335659de0365f2e529b6cac3302396f8f3e0767600ba1f451830"
     },
     {
+      "path": "app/web/cat_icons.py",
+      "sha256": "5e298fdd5133cbef415504e2f5280785e96ccdca55e223fc11e75649e5729f0a"
+    },
+    {
       "path": "app/web/server.py",
-      "sha256": "db95d335bd04f0875bf5e908ff5102db5a210611d10fe6f989c427883d027a42"
+      "sha256": "867ef48518ef2a7038943dfcc3cdf281cd0df6a5b5e020cd5af7b34b2a1e749c"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "810d97504e3345242997c90cbce34a32085f08cf2d95a44dcdd965c396530fb1"
+      "sha256": "0f132675e5e3b2b90c95ccc2a5152c1ee599f42945360d927723dd8faa4c0760"
     },
     {
       "path": "termux/install.sh",
@@ -96,12 +112,12 @@
     },
     {
       "path": "README-AR.md",
-      "sha256": "8c693767d525c49ce84cac229a8a8937301afa7c2e99563330fb0774fb5afb2d"
+      "sha256": "5787addc871fbf27e40f304d21ae580dc1d55657c5b9d949bdb9b1aa319003de"
     },
     {
       "path": "VERSION",
-      "sha256": "be695fc8092ad3706d7d7d3b5104e1eaf8fe69666e5958e375c9952a06fa9514"
+      "sha256": "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c"
     }
   ],
-  "signature": "5b3b760ffd4d3e14d396951ba7a724ac848cc97c798ca2cb166a2d55397de1d7eb619f4800bfec6627b540fde4de072d7dbe93e9a041678da6bb59b289fa4b05"
+  "signature": "7ec519b2e95af184378d3dd47ff37f14de80a30701e4b1e9c6d9b1a62c8ce0600cc3293de1e8a5f667d71d197523fb940d3416c395d833cb2fbb336e69460202"
 }
