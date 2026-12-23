@@ -8,7 +8,7 @@ import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from app.config import BASE, DATA, ORIGINALS, PORT
 from app.rules import user_rules
@@ -21,7 +21,11 @@ from app.web.auth import COOKIE, COOKIE_MAX_AGE, LoginState
 
 def _safe_back(back):
     back = back or "/"
-    return back if back.startswith("/") and not back.startswith("//") else "/"
+    if not back.startswith("/") or back.startswith("//"):
+        return "/"
+    # ترويسة التحويل لا تقبل عربيًا (folder=الكل مثلًا): رمّز الرابط
+    # قبل الإرسال، وإلا وقع الاتصال وظهرت صفحة خطأ في المتصفح.
+    return quote(back, safe="/?=&%")
 
 
 def make_handler(login_state, job=None, check_access=None, load_access=None,
