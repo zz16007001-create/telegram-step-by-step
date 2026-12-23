@@ -13,7 +13,8 @@ from app.rules.engine import load_rules, normalize_gold
 
 SETTINGS = JsonStore(DATA / "settings.json", DEFAULT_SETTINGS)
 STATE = JsonStore(DATA / "state.json",
-                  {"site_prices": {}, "merges": [], "ignored_texts": []})
+                  {"site_prices": {}, "merges": [], "ignored_texts": [],
+                   "digest_cleared_keys": []})
 CACHE = JsonStore(DATA / "catalog.json", {})
 
 
@@ -47,6 +48,11 @@ def save_settings(values):
     return current
 
 
+def last_updated_at():
+    times = [e.get("updated_at") or 0 for e in CACHE.read().values()]
+    return max(times) if times else None
+
+
 class RefreshJob:
     """تحديث قنوات مختارة أو الكل في الخلفية، بتقدم وزر وقف."""
 
@@ -56,7 +62,8 @@ class RefreshJob:
         self._stop = threading.Event()
         self._thread = None
         self.progress = {"state": "idle", "done": 0, "total": 0,
-                         "current": "", "errors": []}
+                         "current": "", "errors": [],
+                         "last_update": last_updated_at()}
 
     def _fetch(self, channel_id, days):
         if self._fetcher is not None:
@@ -87,7 +94,8 @@ class RefreshJob:
         with self._lock:
             if self.progress["state"] in ("done", "stopped"):
                 self.progress = {"state": "idle", "done": 0, "total": 0,
-                                 "current": "", "errors": []}
+                                 "current": "", "errors": [],
+                                 "last_update": last_updated_at()}
                 return True
             return False
 
@@ -108,6 +116,7 @@ class RefreshJob:
                 self.progress["errors"].append(
                     {"channel": self.progress["current"], "error": str(e)})
             self.progress["done"] += 1
+            self.progress["last_update"] = last_updated_at()
         self.progress["state"] = "done"
         self.progress["current"] = ""
 
@@ -191,6 +200,22 @@ def cached_models(folder=None, channel_id=None):
             out.append(model)
     out.sort(key=lambda m: m.get("date") or "", reverse=True)
     return out
+
+
+def digest_models(folder=None):
+    """موديلات digest: اللي اتفضى بخلصت ما يظهرش تاني فيها،
+    والمعاينة تفضل شايفاه من الكاش نفسه."""
+    cleared = set(STATE.read().get("digest_cleared_keys", []))
+    return [m for m in cached_models(folder=folder)
+            if m["key"] not in cleared]
+
+
+def clear_digest():
+    """خلصت في digest يفضي الصفحة استعدادًا للدفعة اللي بعدها."""
+    keys = [m["key"] for m in cached_models()]
+    STATE.update(lambda s: {**s, "digest_cleared_keys": sorted(
+        set(s.get("digest_cleared_keys", [])) | set(keys))})
+    return len(keys)
 
 
 def channel_updated_at(channel_id):

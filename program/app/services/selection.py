@@ -12,6 +12,7 @@ import time
 from app.ai import providers
 from app.config import DATA, ORIGINALS
 from app.core.storage import JsonStore
+from app.rules import shoe_name
 from app.services import catalog
 
 STORE = JsonStore(DATA / "selection.json", {"items": [], "custom_colours": []})
@@ -57,10 +58,16 @@ def toggle(model):
             "photo_msg_ids": model.get("photo_msg_ids") or [],
             "channel_id": model.get("channel_id"),
             "name": "", "category": "", "name_locked": False,
+            "name_source": "", "upload_state": "", "upload_error": "",
             "category_locked": False, "photos": [], "photos_ready": False,
             "light": "pending", "strong": "pending" if model.get("folder") != "دهب" else "done",
             "approved": False, "excluded_order": [], "error": "",
             "light_error": "", "strong_error": ""}
+    # طبقة أولى لاسم الأحذية: قاعدة قناته من الوصف، والفشل للذكاء
+    if item["folder"] == "احذية":
+        rule_name = shoe_name.extract(item["channel_id"], item["caption"])
+        if rule_name:
+            item["name"], item["name_source"] = rule_name, "rule"
     _save(lambda s: {**s, "items": s["items"] + [item]})
     WORKER.wake()
     return True
@@ -75,7 +82,30 @@ def remove(key):
 
 
 def mark_uploaded(key, link):
-    _update_item(key, lambda x: x.update(uploaded_link=link))
+    _update_item(key, lambda x: x.update(uploaded_link=link,
+                                         upload_state="uploaded",
+                                         upload_error=""))
+
+
+def mark_uploading(key):
+    _update_item(key, lambda x: x.update(upload_state="uploading",
+                                         upload_error=""))
+
+
+def mark_upload_failed(key, error):
+    _update_item(key, lambda x: x.update(upload_state="failed",
+                                         upload_error=str(error)))
+
+
+def review_items():
+    """المراجعة: اللي اتضغط رفعه يختفي منها ويروح حالة الرفع."""
+    return [x for x in items()
+            if x.get("upload_state") not in ("uploading", "uploaded",
+                                             "failed")]
+
+
+def upload_items():
+    return [x for x in items() if x.get("upload_state")]
 
 
 def _update_item(key, fn):
@@ -211,8 +241,10 @@ def apply_light(results):
             item = _find(state, key)
             if item is None:
                 continue
-            if r.get("name") and not item["name_locked"]:
+            if (r.get("name") and not item["name_locked"]
+                    and item.get("name_source") != "rule"):
                 item["name"] = r["name"]
+                item["name_source"] = "ai"
             if r.get("category") and not item["category_locked"]:
                 item["category"] = r["category"]
             item["light"] = "done"
@@ -299,7 +331,16 @@ class Worker:
                 except Exception as e:
                     _update_item(item["key"],
                                  lambda x, e=e: x.update(error=str(e)))
-        # 2) الأضعف: اسم وقسم بصورة 256
+        # طبقة أولى لاسم الأحذية لمن اختير قبل تفعيل القواعد
+        for item in items():
+            if (item["folder"] == "احذية" and not item.get("name")
+                    and not item.get("name_locked")):
+                rule_name = shoe_name.extract(item.get("channel_id"),
+                                              item.get("caption"))
+                if rule_name:
+                    _update_item(item["key"], lambda x, n=rule_name:
+                                 x.update(name=n, name_source="rule"))
+        # 2) الأضعف: قسم من الصورة، واسم من الصورة لو القاعدة فشلت
         pending = [x for x in items() if x["light"] == "pending"
                    and x["photos_ready"]]
         for start in range(0, len(pending), LIGHT_BATCH):

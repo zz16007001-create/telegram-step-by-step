@@ -174,8 +174,9 @@ def plan(item, price):
                     else None,
             "price": price, "folder": item["folder"],
             "category": SUB_ALIAS.get(item["category"], item["category"]),
+            # الشنط والدهب بلا مقاسات: لا صف مقاس فارغ أصلًا
             "sizes": [str(s) for s in item.get("sizes") or []]
-                     if item["folder"] == "احذية" else [""],
+                     if item["folder"] == "احذية" else [],
             "colours": colours,
             "link": f"{SITE_URL}/#/p/{pid}"}
 
@@ -296,13 +297,37 @@ def upload_item(key, site=None):
     merge = {"Prefer": "resolution=merge-duplicates,return=minimal"}
     site.rest("POST", "products", product, extra=merge)
     site.rest("POST", "product_colors", colour_rows, extra=merge)
-    site.rest("POST", "product_sizes", size_rows, extra=merge)
+    if size_rows:
+        site.rest("POST", "product_sizes", size_rows, extra=merge)
     _verify(site, plan_, category_id, subcategory_id)
     site.rest("PATCH", f"products?id=eq.{plan_['id']}",
               {"visible": True}, extra={"Prefer": "return=minimal"})
     _verify(site, plan_, category_id, subcategory_id, admin=False)
     selection.mark_uploaded(key, plan_["link"])
     return plan_["link"]
+
+
+def start_upload(key, site=None):
+    """ضغط رفع: الموديل يختفي من المراجعة فورًا ويظهر في حالة الرفع
+    بيترفع، والرفع نفسه يكمل في الخلفية وحالته تتحدث هناك."""
+    import threading
+    item = next((x for x in selection.items() if x["key"] == key), None)
+    if item is None:
+        raise UploadError("موديل غير مختار")
+    if item.get("upload_state") in ("uploading", "uploaded"):
+        return item.get("upload_state")
+    # بوابات قبل ما يختفي: معتمد وسعر ومقاسات حذاء وصور أصلية
+    plan(item, catalog.site_prices().get(key))
+    selection.mark_uploading(key)
+
+    def run():
+        try:
+            upload_item(key, site=site)
+        except Exception as e:
+            selection.mark_upload_failed(key, e)
+
+    threading.Thread(target=run, daemon=True).start()
+    return "uploading"
 
 
 def upload_approved(site=None):

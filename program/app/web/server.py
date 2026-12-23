@@ -29,13 +29,9 @@ def _safe_back(back):
     return quote(back, safe="/?=&%")
 
 
-def make_handler(login_state, job=None, check_access=None, load_access=None,
+def make_handler(login_state, job=None,
                  update_check=None, update_apply=None):
     job = job or catalog.JOB
-    if check_access is None:
-        from app.telegram.reader import check_access as check_access
-    if load_access is None:
-        from app.telegram.reader import load_access as load_access
     update_check = update_check or self_update.check
     update_apply = update_apply or self_update.apply_update
 
@@ -69,7 +65,15 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
-        def _redirect(self, back):
+        def _is_ajax(self):
+            return self.headers.get("X-Ajax") == "1"
+
+        def _redirect(self, back, extra=None):
+            if self._is_ajax():
+                return self._send(json.dumps(
+                    {"ok": True, "redirect": _safe_back(back), **(extra or {})},
+                    ensure_ascii=False),
+                    ctype="application/json; charset=utf-8")
             self._send("", 303, extra={"Location": _safe_back(back)})
 
         def _cookie(self):
@@ -84,8 +88,12 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
             return login_state.cookie_valid(self._cookie())
 
         def _error(self, message, code=400):
+            if self._is_ajax():
+                return self._send(json.dumps(
+                    {"ok": False, "error": message}, ensure_ascii=False),
+                    code, ctype="application/json; charset=utf-8")
             self._send(views.page("خطأ", f"<p class=\"bad\">{views.esc(message)}</p>"
-                                         "<p><a href=\"/\">← الموديلات</a></p>"), code)
+                                         "<p><a href=\"/\">← digest</a></p>"), code)
 
         def do_GET(self):
             u = urlparse(self.path)
@@ -106,7 +114,7 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     folder = (q.get("folder") or ["احذية"])[0]
                     if folder not in ("احذية", "شنط", "دهب"):
                         folder = "احذية"
-                    models = catalog.apply_merges(catalog.cached_models(
+                    models = catalog.apply_merges(catalog.digest_models(
                         folder=folder))
                     chosen = selection.selected_keys()
                     for m in models:
@@ -115,23 +123,32 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                         models, folder, catalog.site_prices(), csrf, job.progress))
                 if u.path == "/preview":
                     _, channels = load_rules()
-                    cid = (q.get("channel") or [""])[0]
-                    selected = channels.get(int(cid)) if cid.isdigit() else None
-                    models = (catalog.apply_merges(
-                        catalog.cached_models(channel_id=selected.id))
-                        if selected else [])
+                    ids = [int(v) for v in q.get("channel") or []
+                           if v.isdigit() and int(v) in channels]
+                    selected = [channels[i] for i in dict.fromkeys(ids)]
                     chosen = selection.selected_keys()
-                    for m in models:
-                        m["selected"] = m["key"] in chosen
+                    by_channel = {}
+                    for channel in selected:
+                        models = catalog.apply_merges(
+                            catalog.cached_models(channel_id=channel.id))
+                        for m in models:
+                            m["selected"] = m["key"] in chosen
+                        by_channel[channel.id] = models
                     return self._send(views.render_preview(
-                        channels, selected, models, catalog.site_prices(),
-                        csrf, job.progress,
+                        channels, selected, by_channel,
+                        catalog.site_prices(), csrf, job.progress,
                         days=catalog.settings()["refresh_days"]))
-                if u.path == "/channels":
-                    _, channels = load_rules()
-                    return self._send(views.render_channels(
-                        channels, load_access(), csrf, job.progress,
-                        days=catalog.settings()["refresh_days"]))
+                if u.path == "/upload-status":
+                    return self._send(views.render_upload_status(
+                        selection.upload_items(), catalog.site_prices(),
+                        csrf))
+                if u.path == "/api/upload-state":
+                    state = [{k: x.get(k) for k in
+                              ("key", "upload_state", "upload_error",
+                               "uploaded_link")}
+                             for x in selection.upload_items()]
+                    return self._send(json.dumps(state, ensure_ascii=False),
+                                      ctype="application/json; charset=utf-8")
                 if u.path == "/more":
                     _, channels = load_rules()
                     return self._send(views.render_more(
@@ -155,7 +172,7 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 if u.path == "/review":
                     selection.WORKER.wake()
                     return self._send(views.render_review(
-                        selection.items(), catalog.site_prices(), csrf,
+                        selection.review_items(), catalog.site_prices(), csrf,
                         selection.custom_colours(), selection.problems))
                 if u.path == "/api/review-state":
                     state = [{k: x.get(k) for k in
@@ -177,11 +194,15 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     import base64 as _b64
                     name = Path(u.path).name
                     if name in CAT_ICONS:
-                        return self._send(_b64.b64decode(CAT_ICONS[name]),
-                                          ctype="image/png")
+                        return self._send(
+                            _b64.b64decode(CAT_ICONS[name]),
+                            ctype="image/jpeg" if name.endswith(".jpg")
+                            else "image/png")
                     return self._send("غير موجود", 404, "text/plain; charset=utf-8")
                 if u.path == "/api/progress":
-                    return self._send(json.dumps(job.progress, ensure_ascii=False),
+                    progress = {**job.progress,
+                                "last_update": catalog.last_updated_at()}
+                    return self._send(json.dumps(progress, ensure_ascii=False),
                                       ctype="application/json; charset=utf-8")
                 if u.path.startswith("/thumb/"):
                     name = Path(u.path).name
@@ -204,9 +225,6 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                 return self._send("رمز حماية غير صالح", 403, "text/plain; charset=utf-8")
             back = _safe_back((form.get("back") or ["/"])[0])
             try:
-                if u.path == "/check":
-                    check_access()
-                    return self._redirect("/channels")
                 if u.path == "/refresh":
                     values = form.get("channels") or []
                     _, channels = load_rules()
@@ -219,14 +237,14 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     )["refresh_days"]
                     if ids:
                         job.start(ids, days)
-                    return self._redirect(back if back != "/" else "/channels")
+                    return self._redirect(back if back != "/" else "/preview")
                 if u.path == "/api/progress-ack":
                     job.acknowledge()
                     return self._send(json.dumps(job.progress, ensure_ascii=False),
                                       ctype="application/json; charset=utf-8")
                 if u.path == "/refresh-stop":
                     job.stop()
-                    return self._redirect("/channels")
+                    return self._redirect(back if back != "/" else "/preview")
                 if u.path == "/models-action":
                     action = (form.get("action") or [""])[0]
                     if action == "merge":
@@ -236,6 +254,7 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                         catalog.save_site_prices(
                             {k[6:]: v[0] for k, v in form.items()
                              if k.startswith("price_")})
+                        catalog.clear_digest()
                         selection.WORKER.wake()
                         return self._redirect("/review")
                     elif action == "prices":
@@ -251,8 +270,8 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                         (form.get("select_key") or [""])[0])
                     if model is None:
                         return self._error("موديل غير موجود", 404)
-                    selection.toggle(model)
-                    return self._redirect(back)
+                    chosen = selection.toggle(model)
+                    return self._redirect(back, {"selected": chosen})
                 if u.path == "/review-photo":
                     key = (form.get("key") or [""])[0]
                     if form.get("exclude"):
@@ -302,10 +321,10 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     return self._redirect("/review")
                 if u.path == "/review-upload":
                     try:
-                        upload.upload_item((form.get("key") or [""])[0])
+                        upload.start_upload((form.get("key") or [""])[0])
                     except upload.UploadError as e:
                         return self._error(str(e))
-                    return self._redirect("/review")
+                    return self._redirect("/upload-status")
                 if u.path == "/unmerge":
                     catalog.unmerge((form.get("merge_id") or [""])[0])
                     return self._redirect(back)
@@ -343,7 +362,8 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     return self._redirect("/more")
                 if u.path in ("/settings", "/ai-test"):
                     catalog.save_settings({
-                        "refresh_days": (form.get("refresh_days") or ["1"])[0],
+                        **({"refresh_days": form["refresh_days"][0]}
+                           if form.get("refresh_days") else {}),
                         **{f: (form.get(f) or [""])[0] for f in
                            ("gemini_key", "light_model", "strong_model",
                             "backup_key", "backup_model",

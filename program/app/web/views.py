@@ -18,7 +18,7 @@ CSS = """
 *{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f7f3ea;color:#2b2b26}
 header{background:linear-gradient(135deg,#2f5d3a,#3d7350);color:#fff;padding:6px 12px;
 display:flex;align-items:baseline;gap:8px}
-header h1{font-size:16px;margin:0}header p{margin:0;font-size:11px;opacity:.92}
+header h1{font-size:16px;margin:0}header img.logo{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#fff;flex:none}header p{margin:0;font-size:11px;opacity:.92}
 nav.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:50;display:flex;
 background:#fff;border-top:1px solid #e3dccb;box-shadow:0 -3px 12px rgba(74,59,34,.16);
 padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
@@ -53,7 +53,7 @@ padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
 .price-lines{display:flex;flex-direction:column;align-items:flex-start}
 .price-line{color:#d92d20;font-weight:800}
 .code-line{margin-inline-start:auto;text-align:left}
-.size-line{margin-inline:auto}
+.size-line{margin-inline-start:auto;text-align:left;color:#1c4ed8;font-weight:800}
 .meta{font-size:12px;color:#7a7568;line-height:1.5}
 button,.btn{background:#2f5d3a;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;
 font-weight:700;cursor:pointer;display:inline-block;text-decoration:none}
@@ -108,58 +108,255 @@ border:1px solid #d8d0bc;background:#fff;font-weight:700}
 .approve-bar{position:sticky;bottom:64px;background:#f7f3ea;padding:6px 0}
 .approve-bar button{width:100%;padding:11px}
 button.selected-btn{background:#f97316;color:#fff}
+.rev-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.rev-name-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rev-side{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:118px}
+button.delete-model{background:#d92d20;width:100%}
+.rev-side summary{text-align:center}
+.picker-row{display:flex;gap:8px;align-items:flex-start;margin:8px 0}
+.picker{flex:1;background:#fff;border:1px solid #d8d0bc;border-radius:12px;padding:8px 10px;margin:0}
+.picker>summary{font-size:15px;padding:4px 0}
+.picker details{border-top:1px solid #efe9da;padding:4px 0;margin:0}
+.picker details summary{font-size:14px;padding:5px 0}
+.chan-row{display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:14px;font-weight:600}
+.chan-row input{width:auto;margin:0}
+.days-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0}
+.days-row .days-field{flex:0 0 130px}.days-row label{margin:0 0 4px}
+.last-update{font-size:12px;color:#7a7568;margin:4px 0}
+details.card-details{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:10px 12px;margin:10px 0}
+details.card-details>summary{font-size:16px}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.settings-grid label{margin:4px 0 3px;font-size:13px}
+.upload-card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:10px;margin:8px 0;
+display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+a.upload-link{background:#f97316;color:#fff;border-radius:10px;padding:9px 16px;
+font-weight:800;text-decoration:none;display:inline-block}
+.state-uploading{background:#fff3cd;color:#8a6d00}.state-uploaded{background:#e0f2e4;color:#146c2e}
+.state-failed{background:#f3d9d9;color:#8c1d1d}
+#toast{position:fixed;bottom:84px;inset-inline:16px;z-index:99;background:#2b2b26;color:#fff;
+border-radius:12px;padding:11px 14px;font-weight:700;text-align:center;display:none;
+box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .thumbs{display:grid;grid-template-columns:1fr;gap:4px}.thumbs.multi{grid-template-columns:1fr 1fr}.thumbs img{width:100%}
 """
 
 JS = """
-// كل فعل (اختر موديل، اختر لون…) إرسال نموذج يرجع لنفس الصفحة:
-// احفظ موضع التمرير قبل الإرسال واستعده بعد الرجوع، فلا يرجع
-// المستخدم لأول الصفحة بعد كل فعل.
-if('scrollRestoration' in history) history.scrollRestoration='manual';
-function scrollKey(){ return 'scroll:'+location.pathname+location.search; }
-function saveScroll(){
-  try{ sessionStorage.setItem(scrollKey(), String(window.scrollY)); }catch(e){}
+// لا إعادة تحميل بعد أي فعل أبدًا: الفعل يتنفذ في الخلفية ويتحدث
+// مكانه بس، فلا رعشة ولا رجوع لأول الصفحة، والحفظ زي ما هو.
+function toast(msg){
+  let t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }
+  t.textContent=msg; t.style.display='block';
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3500);
 }
-function restoreScroll(){
+function captureInputs(){
+  const vals={}, checks={};
+  document.querySelectorAll('main input[name]').forEach(i=>{
+    if(i.type==='checkbox'||i.type==='radio')
+      checks[i.name+'|'+i.value]=i.checked;
+    else if(i.type!=='hidden'&&i.type!=='password') vals[i.name]=i.value;
+  });
+  return {vals,checks};
+}
+function restoreInputs(cap){
+  document.querySelectorAll('main input[name]').forEach(i=>{
+    if(i.type==='checkbox'||i.type==='radio'){
+      const k=i.name+'|'+i.value; if(k in cap.checks) i.checked=cap.checks[k];
+    } else if(i.type!=='hidden'&&i.type!=='password'&&i.name in cap.vals
+              && document.activeElement!==i) i.value=cap.vals[i.name];
+  });
+}
+async function swapMain(url){
+  const y=window.scrollY, cap=captureInputs();
+  const r=await fetch(url,{headers:{'X-Ajax':'1'}});
+  const text=await r.text();
+  const doc=new DOMParser().parseFromString(text,'text/html');
+  const fresh=doc.querySelector('main');
+  if(!fresh) return;
+  document.querySelector('main').innerHTML=fresh.innerHTML;
+  const hp=doc.querySelector('header p');
+  if(hp) document.querySelector('header p').textContent=hp.textContent;
+  restoreInputs(cap); window.scrollTo(0,y);
+  pollProgress(); pollReview(); pollUpload();
+}
+function formDataWith(form, submitter){
+  const fd=new FormData(form);
+  if(submitter&&submitter.name) fd.set(submitter.name, submitter.value||'');
+  return fd;
+}
+document.addEventListener('submit', async (e)=>{
+  const form=e.target, submitter=e.submitter;
+  if(form.dataset.noajax) return;
+  e.preventDefault();
+  const action=(submitter&&submitter.formAction)||form.action;
+  const method=(form.method||'get').toLowerCase();
   try{
-    const y=sessionStorage.getItem(scrollKey());
-    if(y!==null){ sessionStorage.removeItem(scrollKey());
-      window.scrollTo(0, parseInt(y,10)||0); }
-  }catch(e){}
+    if(method==='get'){
+      const fd=formDataWith(form,submitter);
+      const url=action.split('?')[0]+'?'+new URLSearchParams(fd).toString();
+      await swapMain(url); history.pushState(null,'',url); return;
+    }
+    const r=await fetch(action,{method:'POST',headers:{'X-Ajax':'1'},
+      body:formDataWith(form,submitter)});
+    const ctype=r.headers.get('content-type')||'';
+    if(!ctype.includes('application/json')){
+      const text=await r.text();
+      const doc=new DOMParser().parseFromString(text,'text/html');
+      const fresh=doc.querySelector('main');
+      if(fresh){ const y=window.scrollY;
+        document.querySelector('main').innerHTML=fresh.innerHTML;
+        window.scrollTo(0,y); pollProgress(); pollReview(); pollUpload(); }
+      return;
+    }
+    const data=await r.json();
+    if(!data.ok){ toast(data.error||'حصلت مشكلة'); return; }
+    const name=submitter?submitter.name:'';
+    const act=submitter?submitter.value:'';
+    if(act==='finish'&&data.redirect){ location.href=data.redirect; return; }
+    if(name==='select_key'&&submitter){
+      const on=data.selected;
+      submitter.textContent=on?'تم الاختيار':'اختر';
+      submitter.className=on?'selected-btn':'secondary'; return;
+    }
+    if(name==='colour'&&submitter){
+      const det=submitter.closest('details');
+      if(det){ const sum=det.querySelector('summary');
+        const colour=act.split('|')[1];
+        if(colour&&colour!=='__custom__') sum.textContent=colour;
+        det.removeAttribute('open');
+        const card=submitter.closest('.photo-card');
+        let next=card?card.nextElementSibling:null;
+        while(next&&!next.querySelector('details summary'))
+          next=next.nextElementSibling;
+        if(next) next.querySelector('details summary').scrollIntoView(
+          {block:'center',behavior:'smooth'});
+      }
+      return;
+    }
+    if(name==='exclude'&&submitter){
+      const card=submitter.closest('.photo-card'); if(card) card.remove();
+      return;
+    }
+    if(name==='category'&&submitter){
+      submitter.parentElement.querySelectorAll('.cat-btn')
+        .forEach(b=>b.classList.toggle('on',b===submitter)); return;
+    }
+    if(action.includes('/review-remove')||action.includes('/review-upload')){
+      const card=form.closest('.rev-card'); if(card) card.remove();
+      toast(action.includes('upload')?'راح لحالة الرفع':'اتحذف الموديل');
+      return;
+    }
+    if(name==='ignore_key'&&submitter){
+      const card=submitter.closest('.card'); if(card) card.remove(); return;
+    }
+    if(action.includes('/delete-rule')||action.includes('/unignore-text')){
+      const row=submitter.closest('.chan'); if(row) row.remove(); return;
+    }
+    if(act==='prices'&&submitter){
+      const old=submitter.textContent; submitter.textContent='اتحفظت ✓';
+      setTimeout(()=>submitter.textContent=old,1800); return;
+    }
+    if(action.includes('/refresh')&&!action.includes('stop')){
+      toast('بدأ التحديث'); pollProgress(); return;
+    }
+    if(action.includes('/refresh-stop')){ toast('بيوقف التحديث'); return; }
+    if(action.includes('/settings')){ toast('اتحفظت الإعدادات ✓'); return; }
+    if(action.includes('/review-data')){
+      const det=form.querySelector('details[open]');
+      if(det) det.removeAttribute('open');
+      toast('اتحفظت البيانات ✓'); return;
+    }
+    if(action.includes('/review-approve')){
+      if(submitter) submitter.textContent='معتمد ✓';
+      await swapMain(location.pathname+location.search); return;
+    }
+    if(data.redirect) await swapMain(data.redirect);
+  }catch(err){ toast('تعذر التنفيذ: '+err.message); }
+});
+function relTime(epoch){
+  if(!epoch) return 'لسه ما حصلش تحديث';
+  const diff=Math.max(0,Math.floor(Date.now()/1000)-epoch);
+  const when=new Date(epoch*1000).toLocaleTimeString('ar-EG',
+    {hour:'numeric',minute:'2-digit'});
+  let ago;
+  if(diff<90) ago='من لحظات';
+  else if(diff<3600) ago='من '+Math.round(diff/60)+' دقيقة';
+  else if(diff<86400) ago='من '+Math.round(diff/3600)+' ساعة';
+  else ago='من '+Math.round(diff/86400)+' يوم';
+  return 'آخر تحديث '+ago+' ('+when+')';
 }
-document.addEventListener('submit', saveScroll, true);
-document.addEventListener('DOMContentLoaded', restoreScroll);
-let sawRunning=false;
+let progressTimer=null, sawRunning=false;
 async function pollProgress(){
   const box=document.getElementById('progress'); if(!box) return;
+  clearTimeout(progressTimer);
   try{
     const r=await fetch('/api/progress'); const p=await r.json();
-    const pct=p.total?Math.round(p.done*100/p.total):0;
-    box.querySelector('i').style.width=pct+'%';
-    const states={idle:'لا تحديث شغال',running:'بيحدّث: '+p.current,stopped:'وقف التحديث',done:'انتهى التحديث'};
-    box.querySelector('.ptext').textContent=(states[p.state]||p.state)+' — '+p.done+'/'+p.total+(p.errors.length?' — أخطاء: '+p.errors.length:'');
-    if(p.state==='running'){ sawRunning=true; setTimeout(pollProgress,800); }
-    else if(p.state==='done'||p.state==='stopped'){
-      const reloadOnce=sawRunning; sawRunning=false;
+    const running=p.state==='running';
+    box.querySelector('.bar-wrap').style.display=running?'':'none';
+    box.querySelector('.last-update').style.display=running?'none':'';
+    box.querySelector('.last-update').textContent=relTime(p.last_update);
+    if(running){
+      sawRunning=true;
+      const pct=p.total?Math.round(p.done*100/p.total):0;
+      box.querySelector('i').style.width=pct+'%';
+      box.querySelector('.ptext').textContent=
+        'بيحدّث: '+(p.current||'')+' — '+p.done+'/'+p.total+
+        (p.errors&&p.errors.length?' — أخطاء: '+p.errors.length:'');
+      progressTimer=setTimeout(pollProgress,800);
+    } else if(sawRunning&&(p.state==='done'||p.state==='stopped')){
+      sawRunning=false;
       try{ await fetch('/api/progress-ack',{method:'POST',
-        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        headers:{'Content-Type':'application/x-www-form-urlencoded','X-Ajax':'1'},
         body:new URLSearchParams({token:box.dataset.csrf||''})}); }catch(e){}
-      if(reloadOnce) setTimeout(()=>{ saveScroll(); location.reload(); },600);
+      toast(p.state==='done'?'انتهى التحديث':'وقف التحديث');
+      if(!document.querySelector('details[open]'))
+        await swapMain(location.pathname+location.search);
     }
-  }catch(e){ setTimeout(pollProgress,1500); }
+  }catch(e){ progressTimer=setTimeout(pollProgress,2000); }
 }
-document.addEventListener('DOMContentLoaded',pollProgress);
-let revState=null;
+let revState=null, revTimer=null;
 async function pollReview(){
   const box=document.getElementById('review-state'); if(!box) return;
+  clearTimeout(revTimer);
   try{
     const r=await fetch('/api/review-state'); const t=await r.text();
     if(revState===null) revState=t;
-    else if(t!==revState && !document.querySelector('details[open]')){ saveScroll(); location.reload(); }
+    else if(t!==revState&&!document.querySelector('details[open]')
+            &&!(document.activeElement
+                &&['INPUT','TEXTAREA'].includes(document.activeElement.tagName))){
+      revState=t; await swapMain(location.pathname+location.search);
+    }
   }catch(e){}
-  setTimeout(pollReview,4000);
+  revTimer=setTimeout(pollReview,4000);
 }
-document.addEventListener('DOMContentLoaded',pollReview);
+let uploadTimer=null;
+async function pollUpload(){
+  const box=document.getElementById('upload-state'); if(!box) return;
+  clearTimeout(uploadTimer);
+  try{
+    const r=await fetch('/api/upload-state'); const rows=await r.json();
+    let anyUploading=false;
+    rows.forEach(row=>{
+      const card=box.querySelector('[data-key="'+CSS.escape(row.key)+'"]');
+      if(!card) return;
+      if(row.upload_state==='uploading') anyUploading=true;
+      const badge=card.querySelector('.upload-badge');
+      const labels={uploading:'بيترفع…',uploaded:'اترفع ✓',failed:'وقع الرفع'};
+      if(badge){ badge.textContent=labels[row.upload_state]||row.upload_state;
+        badge.className='badge upload-badge state-'+row.upload_state; }
+      const link=card.querySelector('.upload-link');
+      if(link&&row.uploaded_link){ link.href=row.uploaded_link;
+        link.style.display=''; }
+      const err=card.querySelector('.upload-error');
+      if(err) err.textContent=row.upload_error||'';
+      const retry=card.querySelector('.upload-retry');
+      if(retry) retry.style.display=row.upload_state==='failed'?'':'none';
+    });
+    if(anyUploading) uploadTimer=setTimeout(pollUpload,2000);
+  }catch(e){ uploadTimer=setTimeout(pollUpload,3000); }
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  pollProgress(); pollReview(); pollUpload();
+});
 """
 
 
@@ -186,9 +383,10 @@ _NAV_ICONS = {
                "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"3\" fill=\"url(#g3)\"/>"
                "<path d=\"M8 12.5l2.6 2.6L16 9.5\" stroke=\"#fff\" stroke-width=\"2.6\" "
                "fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"),
-    "channels": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g4\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
-                 "<stop offset=\"0\" stop-color=\"#b583d6\"/><stop offset=\"1\" stop-color=\"#6d3b8a\"/></linearGradient></defs>"
-                 "<path d=\"M21 3L10 14M21 3l-6.5 18-3.7-7.3L3.5 10z\" fill=\"url(#g4)\"/></svg>"),
+    "upload": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g4\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+               "<stop offset=\"0\" stop-color=\"#b583d6\"/><stop offset=\"1\" stop-color=\"#6d3b8a\"/></linearGradient></defs>"
+               "<path d=\"M12 3l5 5h-3v7h-4V8H7z\" fill=\"url(#g4)\"/>"
+               "<rect x=\"4\" y=\"18\" width=\"16\" height=\"3\" rx=\"1.5\" fill=\"#2f5d3a\"/></svg>"),
     "more": ("<svg viewBox=\"0 0 24 24\"><defs><linearGradient id=\"g5\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
              "<stop offset=\"0\" stop-color=\"#e9c46a\"/><stop offset=\"1\" stop-color=\"#c99700\"/></linearGradient></defs>"
              "<circle cx=\"5\" cy=\"12\" r=\"2.6\" fill=\"url(#g5)\"/>"
@@ -197,7 +395,8 @@ _NAV_ICONS = {
 }
 _NAV = (("/", "digest", "digest"), ("/preview", "المعاينة", "preview"),
         ("/review", "المراجعة", "review"),
-        ("/channels", "القنوات", "channels"), ("/more", "المزيد", "more"))
+        ("/upload-status", "حالة الرفع", "upload"),
+        ("/more", "المزيد", "more"))
 
 
 def page(title, body):
@@ -208,18 +407,48 @@ def page(title, body):
     return (f"<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">"
             f"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             f"<title>{esc(title)}</title><style>{CSS}</style></head><body>"
-            f"<header><h1>شوزي</h1>"
+            f"<header><img class=\"logo\" src=\"/cat/shoozy-logo.jpg\" alt=\"شوزي\">"
+            f"<h1>شوزي</h1>"
             f"<p>{esc(title)} — الإصدار {esc(VERSION)}</p></header>"
             f"<main>{body}</main>"
             f"<nav class=\"bottom-nav\">{nav}</nav>"
             f"<script>{JS}</script></body></html>")
 
 
-def progress_box(progress, csrf=''):
-    pct = round(progress["done"] * 100 / progress["total"]) if progress["total"] else 0
-    return (f"<div id=\"progress\" data-csrf=\"{esc(csrf)}\"><div class=\"bar\"><i style=\"width:{pct}%\"></i></div>"
-            f"<p class=\"ptext meta\">{esc(progress['state'])} — "
-            f"{progress['done']}/{progress['total']}</p></div>")
+def _rel_update(epoch):
+    import time as _time
+    if not epoch:
+        return "لسه ما حصلش تحديث"
+    diff = max(0, int(_time.time()) - int(epoch))
+    when = _time.strftime("%I:%M %p", _time.localtime(epoch))
+    if diff < 90:
+        ago = "من لحظات"
+    elif diff < 3600:
+        ago = f"من {round(diff / 60)} دقيقة"
+    elif diff < 86400:
+        ago = f"من {round(diff / 3600)} ساعة"
+    else:
+        ago = f"من {round(diff / 86400)} يوم"
+    return f"آخر تحديث {ago} ({when})"
+
+
+def progress_box(progress, csrf='', back='/'):
+    """شريط التحديث يظهر وقت تحديث شغال بس، وبداله جملة آخر تحديث."""
+    running = progress.get("state") == "running"
+    pct = round(progress["done"] * 100 / progress["total"]) \
+        if progress.get("total") else 0
+    stop = (f"<form method=\"post\" action=\"/refresh-stop\">"
+            f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+            f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">"
+            f"<button class=\"danger\" type=\"submit\">وقف التحديث</button></form>"
+            if running else "")
+    return (f"<div id=\"progress\" data-csrf=\"{esc(csrf)}\">"
+            f"<div class=\"bar-wrap\" style=\"display:{'' if running else 'none'}\">"
+            f"<div class=\"bar\"><i style=\"width:{pct}%\"></i></div>"
+            f"<p class=\"ptext meta\">بيحدّث: {esc(progress.get('current') or '')}"
+            f" — {progress.get('done', 0)}/{progress.get('total', 0)}</p>{stop}</div>"
+            f"<p class=\"last-update\" style=\"display:{'none' if running else ''}\">"
+            f"{esc(_rel_update(progress.get('last_update')))}</p></div>")
 
 
 def _lines_html(model):
@@ -323,33 +552,34 @@ def _card(model, site_price, csrf, back):
         f"</div>")
 
 
-def models_grid(models, site_prices, csrf, back, sticky_finish=False):
+def models_grid(models, site_prices, csrf, back, sticky_finish=False,
+                show_prices=True, form_id='models-form'):
     """شبكة كارتين جنب بعض داخل نموذج واحد. الضم مخفي في قائمة
-    بالضغط، وحفظ الأسعار وخلصت جنب بعض في صف واحد مضغوط؛ وفي
-    digest زر خلصت في الشريط الثابت فوق مع أزرار الأقسام."""
-    if not models:
-        return "<p class=\"meta\">لا موديلات بعد — حدّث القنوات من صفحة القنوات والتحديث.</p>"
-    cards = "".join(_card(m, site_prices.get(m["key"]), csrf, back) for m in models)
-    # الضم للدهب فقط ومخفي في قائمة تشتغل بالضغط
+    بالضغط. حفظ أسعار الموقع في digest بس، وخلصت في شريطه الثابت؛
+    المعاينة بلا خلصت وبلا حفظ أسعار."""
+    cards = "".join(_card(m, site_prices.get(m["key"]), csrf, back)
+                    for m in models)
     merge_menu = ""
-    if any(m.get("folder") == "دهب" and not m.get("merged_id") for m in models):
+    if any(m.get("folder") == "دهب" and not m.get("merged_id")
+           for m in models):
         merge_menu = (f"<details class=\"merge-menu\"><summary>الضم</summary>"
                       f"<div class=\"merge-box\">"
                       f"<input type=\"number\" inputmode=\"numeric\" name=\"merge_price\" "
                       f"placeholder=\"سعر الضم لو اختلف\">"
                       f"<button type=\"submit\" name=\"action\" value=\"merge\">"
                       f"ضم المحدد في موديل واحد</button></div></details>")
-    finish = ("" if sticky_finish else
-              f"<button type=\"submit\" name=\"action\" value=\"finish\">"
-              f"خلصت — المراجعة</button>")
+    prices_btn = (f"<button class=\"secondary\" type=\"submit\" name=\"action\" "
+                  f"value=\"prices\">حفظ أسعار الموقع</button>"
+                  if show_prices else "")
+    action_row = (f"<div class=\"action-row\">{merge_menu}{prices_btn}</div>"
+                  if merge_menu or prices_btn else "")
+    empty = ("" if models else
+             "<p class=\"meta\">لا موديلات هنا — حدّث من المعاينة.</p>")
     return (
-        f"<form id=\"models-form\" method=\"post\" action=\"/models-action\">"
+        f"<form id=\"{esc(form_id)}\" method=\"post\" action=\"/models-action\">"
         f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
         f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">"
-        f"<div class=\"action-row\">{merge_menu}"
-        f"<button class=\"secondary\" type=\"submit\" name=\"action\" value=\"prices\">"
-        f"حفظ أسعار الموقع</button>{finish}</div>"
-        f"<div class=\"grid\">{cards}</div></form>")
+        f"{action_row}{empty}<div class=\"grid\">{cards}</div></form>")
 
 
 def render_digest(models, folder, site_prices, csrf, progress):
@@ -363,72 +593,58 @@ def render_digest(models, folder, site_prices, csrf, progress):
               f"<button class=\"finish-btn\" type=\"submit\" form=\"models-form\" "
               f"name=\"action\" value=\"finish\">خلصت</button></div>")
     return page("digest",
-                f"{progress_box(progress, csrf)}{sticky}"
+                f"{progress_box(progress, csrf, back)}{sticky}"
                 + models_grid(models, site_prices, csrf, back,
                               sticky_finish=True))
 
 
-def _days_input(days):
-    return (f"<label>عدد أيام التحديث</label>"
-            f"<input type=\"number\" name=\"days\" min=\"1\" max=\"30\" "
-            f"inputmode=\"numeric\" value=\"{esc(days)}\" style=\"max-width:140px\">"
-            f"<p class=\"meta\">يجيب كل البوستات والموديلات خلال المدة دي، "
-            f"من غير حد بعدد بوستات.</p>")
-
-
-def render_preview(channels, selected, models, site_prices, csrf, progress, days=1):
-    options = "".join(
-        f"<option value=\"{c.id}\" {'selected' if selected and c.id == selected.id else ''}>"
-        f"{esc(c.folder)} — {esc(c.name)}</option>"
-        for c in sorted(channels.values(), key=lambda c: (c.folder, c.name)))
-    body = (f"<h2>المعاينة</h2>{progress_box(progress, csrf)}"
-            f"<form method=\"get\" action=\"/preview\"><label>القناة</label>"
-            f"<select name=\"channel\">{options}</select>"
-            f"<div class=\"row\"><button type=\"submit\">اعرض</button></div></form>")
-    if selected:
-        body += (f"<form method=\"post\" action=\"/refresh\">"
-                 f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                 f"<input type=\"hidden\" name=\"channels\" value=\"{selected.id}\">"
-                 f"<input type=\"hidden\" name=\"back\" value=\"/preview?channel={selected.id}\">"
-                 f"{_days_input(days)}"
-                 f"<div class=\"row\"><button type=\"submit\">حدّث القناة دي</button></div></form>"
-                 f"<h2>{esc(selected.name)}</h2>"
-                 + models_grid(models, site_prices, csrf,
-                               f"/preview?channel={selected.id}"))
-    return page("المعاينة", body)
-
-
-def render_channels(channels, access, csrf, progress, days=1):
-    parts = [f"<h2>القنوات والتحديث</h2>{progress_box(progress, csrf)}"]
-    if access:
-        ok = sum(1 for s in access["channels"].values() if s["ok"])
-        parts.append(f"<p class=\"meta\">قنوات في فولدرها ويمكن الوصول لها: <b>{ok}/88</b></p>")
-    parts.append(
-        f"<div class=\"row\">"
-        f"<form method=\"post\" action=\"/check\"><input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-        f"<button class=\"secondary\" type=\"submit\">تحقق من القنوات الـ88</button></form>"
-        f"<form method=\"post\" action=\"/refresh-stop\"><input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-        f"<button class=\"danger\" type=\"submit\">وقف التحديث</button></form></div>")
-    parts.append(f"<form method=\"post\" action=\"/refresh\">"
-                 f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                 f"{_days_input(days)}"
-                 f"<div class=\"row\">"
-                 f"<button type=\"submit\" name=\"scope\" value=\"all\">تحديث الكل</button>"
-                 f"<button type=\"submit\" name=\"scope\" value=\"selected\">حدّث المحدد بس</button></div>")
+def render_preview(channels, selected, models_by_channel, site_prices,
+                   csrf, progress, days=1):
+    """المعاينة: اختيار قنوات بتصميم احترافي مقسم أحذية/شنط/دهب،
+    كل قسم مضغوط وقنواته مخفية، واعرض جنب الخانة. التحديث لقناة
+    أو أكثر أو الكل من هنا، والموديلات بالتوالي قناة قناة."""
+    selected_ids = [c.id for c in selected]
+    back = "/preview" + ("?" + "&".join(f"channel={i}"
+                                         for i in selected_ids)
+                         if selected_ids else "")
+    sections = ""
     for folder in FOLDERS:
-        chans = [c for c in channels.values() if c.folder == folder]
-        parts.append(f"<h2>{esc(folder)} ({len(chans)})</h2>")
-        for ch in chans:
-            st = (access or {}).get("channels", {}).get(str(ch.id))
-            badge = ("<span class=\"small\">غير مُتحقق</span>" if st is None else
-                     "<span class=\"ok\">✓</span>" if st["ok"] else
-                     f"<span class=\"bad\">✗ {esc(st['note'])}</span>")
-            parts.append(
-                f"<div class=\"chan\"><label><input type=\"checkbox\" name=\"channels\" "
-                f"value=\"{ch.id}\"><a href=\"/preview?channel={ch.id}\">{esc(ch.name)}</a></label>"
-                f"<span>{badge}</span></div>")
-    parts.append("</form>")
-    return page("القنوات والتحديث", "".join(parts))
+        chans = sorted((c for c in channels.values() if c.folder == folder),
+                       key=lambda c: c.name)
+        rows = "".join(
+            f"<label class=\"chan-row\"><input type=\"checkbox\" name=\"channel\" "
+            f"value=\"{c.id}\" {'checked' if c.id in selected_ids else ''}>"
+            f"{esc(c.name)}</label>" for c in chans)
+        sections += (f"<details><summary>{esc(folder)} ({len(chans)})</summary>"
+                     f"{rows}</details>")
+    picker_label = (f"القنوات المختارة: {len(selected_ids)}"
+                    if selected_ids else "اختر القنوات")
+    body = (f"<h2>المعاينة</h2>{progress_box(progress, csrf, back)}"
+            f"<form method=\"get\" action=\"/preview\"><div class=\"picker-row\">"
+            f"<details class=\"picker\"><summary>{picker_label}</summary>"
+            f"{sections}</details>"
+            f"<button type=\"submit\">اعرض</button></div></form>")
+    hidden = "".join(f"<input type=\"hidden\" name=\"channels\" value=\"{i}\">"
+                     for i in selected_ids)
+    update_btn = (f"<button type=\"submit\">"
+                  f"{'حدّث القناة' if len(selected_ids) <= 1 else 'حدّث القنوات المختارة'}"
+                  f"</button>" if selected_ids else "")
+    body += (f"<form method=\"post\" action=\"/refresh\">"
+             f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+             f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">{hidden}"
+             f"<div class=\"days-row\"><div class=\"days-field\">"
+             f"<label>عدد أيام التحديث</label>"
+             f"<input type=\"number\" name=\"days\" min=\"1\" max=\"30\" "
+             f"inputmode=\"numeric\" value=\"{esc(days)}\"></div>"
+             f"{update_btn}"
+             f"<button class=\"secondary\" type=\"submit\" name=\"scope\" "
+             f"value=\"all\">حدّث الكل</button></div></form>")
+    for channel in selected:
+        body += (f"<h2>{esc(channel.name)}</h2>"
+                 + models_grid(models_by_channel.get(channel.id, []),
+                               site_prices, csrf, back, show_prices=False,
+                               form_id=f'models-form-{channel.id}'))
+    return page("المعاينة", body)
 
 
 def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=None):
@@ -476,65 +692,102 @@ def render_more(settings, user_rules, channels, csrf, update_msg="",
         f"<input type=\"hidden\" name=\"entry_id\" value=\"{esc(e['id'])}\">"
         f"<button class=\"secondary\" type=\"submit\">إلغاء التجاهل</button></form></div>"
         for e in ignored_texts or []) or "<p class=\"meta\">لا نصوص متجاهلة بعد.</p>"
+
+    def field(label, name, value="", password=False, placeholder=""):
+        typ = "password" if password else "text"
+        return (f"<div><label>{label}</label>"
+                f"<input type=\"{typ}\" name=\"{name}\" dir=\"ltr\" "
+                f"autocomplete=\"off\" value=\"{esc(value)}\" "
+                f"placeholder=\"{esc(placeholder)}\"></div>")
+
+    def secret(label, name, saved, placeholder):
+        return field(label, name, password=True,
+                     placeholder="محفوظ — اكتب جديد بس لو هتغيره"
+                     if saved else placeholder)
+
+    keys_open = " open" if ai_msg else ""
     return page("المزيد",
-                f"<h2>المزيد</h2>"
-                f"<form method=\"post\" action=\"/settings\">"
-                f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                f"<label>عدد أيام تحديث القنوات</label>"
-                f"<input type=\"number\" name=\"refresh_days\" min=\"1\" max=\"30\" "
-                f"value=\"{esc(settings.get('refresh_days', 1))}\">"
-                f"<p class=\"meta\">التحديث يجيب كل البوستات والموديلات خلال المدة دي، والحكم بعدد الأيام فقط.</p>"
-                f"<h2>مفاتيح الذكاء</h2>"
-                f"<p class=\"meta\">المفتاح الواحد بيشتغل على النموذجين، وبيتحفظ على هاتفك بس.</p>"
-                f"<label>المفتاح</label>"
-                f"<input type=\"password\" name=\"gemini_key\" autocomplete=\"off\" "
-                f"placeholder=\"{'محفوظ — اكتب جديد بس لو هتغيره' if settings.get('gemini_key') else 'حط المفتاح هنا'}\">"
-                f"<label>اسم النموذج الأضعف — الاسم والقسم</label>"
-                f"<input type=\"text\" name=\"light_model\" dir=\"ltr\" "
-                f"value=\"{esc(settings.get('light_model', ''))}\" placeholder=\"Gemini 3.5 Flash Lite\">"
-                f"<label>اسم النموذج الأقوى — المجمعة وصورة لكل لون</label>"
-                f"<input type=\"text\" name=\"strong_model\" dir=\"ltr\" "
-                f"value=\"{esc(settings.get('strong_model', ''))}\" placeholder=\"Gemini 3.8 Flash\">"
-                f"<label>مفتاح البديلة التانية — اختياري</label>"
-                f"<input type=\"password\" name=\"backup_key\" autocomplete=\"off\" "
-                f"placeholder=\"{'محفوظ — اكتب جديد بس لو هتغيره' if settings.get('backup_key') else 'اختياري'}\">"
-                f"<label>اسم نموذج البديلة التانية — اختياري</label>"
-                f"<input type=\"text\" name=\"backup_model\" dir=\"ltr\" "
-                f"value=\"{esc(settings.get('backup_model', ''))}\">"
-                f"<label>معرف حساب كلاودفلير — البديلة بتاعتك</label>"
-                f"<input type=\"text\" name=\"cf_account_id\" dir=\"ltr\" "
-                f"value=\"{esc(settings.get('cf_account_id', ''))}\">"
-                f"<label>رمز وصول كلاودفلير</label>"
-                f"<input type=\"password\" name=\"cf_token\" autocomplete=\"off\" "
-                f"placeholder=\"{'محفوظ — اكتب جديد بس لو هتغيره' if settings.get('cf_token') else 'حط الرمز هنا'}\">"
-                f"<label>اسم نموذج كلاودفلير</label>"
-                f"<input type=\"text\" name=\"cf_model\" dir=\"ltr\" "
-                f"value=\"{esc(settings.get('cf_model', ''))}\" "
-                f"placeholder=\"@cf/google/gemma-4-26b-a4b-it\">"
-                f"<h2>بيانات الموقع</h2>"
-                f"<p class=meta>بيانات مدير الموقع للرفع، بتتحفظ على هاتفك بس وما بتظهرش.</p>"
-                f"<label>بريد مدير الموقع</label>"
-                f"<input type=text name=site_admin_email dir=ltr "
-                f"value=\"{esc(settings.get('site_admin_email', ''))}\">"
-                f"<label>كلمة سر مدير الموقع</label>"
-                f"<input type=password name=site_admin_password autocomplete=off "
-                f"placeholder=\"{'محفوظة — اكتب جديدة بس لو هتغيرها' if settings.get('site_admin_password') else 'حط كلمة السر هنا'}\">"
-                f"{''.join('<p class=meta>' + esc(line) + '</p>' for line in ai_msg or [])}"
-                f"<div class=\"row\"><button type=\"submit\">حفظ الإعدادات</button>"
-                f"<button class=\"secondary\" type=\"submit\" formaction=\"/ai-test\">"
-                f"اختبر المفاتيح والنماذج</button></div></form>"
-                f"<h2>تحديث البرنامج</h2><p class=\"meta\">الإصدار الحالي {esc(VERSION)}. "
-                f"التحديث من هنا على طول، وإعداداتك واتصالك بتيليجرام محفوظة.</p>"
-                f"{('<p class=meta>' + esc(update_msg) + '</p>') if update_msg else ''}"
-                f"<div class=\"row\">"
-                f"<form method=\"post\" action=\"/update-check\">"
-                f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                f"<button type=\"submit\">تحقق من تحديث</button></form>"
-                f"<form method=\"post\" action=\"/update-apply\">"
-                f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-                f"<button type=\"submit\">حدّث دلوقتي</button></form></div>"
-                f"<h2>قواعدي المضافة</h2>{rule_rows}"
-                f"<h2>النصوص المتجاهلة</h2>{ignored_rows}")
+        f"<h2>المزيد</h2>"
+        f"<h2>تحديث البرنامج</h2><p class=\"meta\">الإصدار الحالي {esc(VERSION)}. "
+        f"التحديث من هنا على طول، وإعداداتك واتصالك بتيليجرام محفوظة.</p>"
+        f"{('<p class=meta>' + esc(update_msg) + '</p>') if update_msg else ''}"
+        f"<div class=\"row\">"
+        f"<form method=\"post\" action=\"/update-check\">"
+        f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+        f"<button type=\"submit\">تحقق من تحديث</button></form>"
+        f"<form method=\"post\" action=\"/update-apply\" data-noajax=\"1\">"
+        f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+        f"<button type=\"submit\">حدّث دلوقتي</button></form></div>"
+        f"<form method=\"post\" action=\"/settings\">"
+        f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+        f"<details class=\"card-details\"{keys_open}><summary>مفاتيح الذكاء</summary>"
+        f"<p class=\"meta\">المفتاح الواحد بيشتغل على النموذجين، وبيتحفظ على هاتفك بس.</p>"
+        f"<div class=\"settings-grid\">"
+        + secret("المفتاح", "gemini_key", settings.get("gemini_key"),
+                 "حط المفتاح هنا")
+        + field("النموذج الأضعف — الاسم والقسم", "light_model",
+                settings.get("light_model", ""), placeholder="Gemini 3.5 Flash Lite")
+        + field("النموذج الأقوى — المجمعة وصورة لكل لون", "strong_model",
+                settings.get("strong_model", ""), placeholder="Gemini 3.8 Flash")
+        + secret("مفتاح البديلة التانية — اختياري", "backup_key",
+                 settings.get("backup_key"), "اختياري")
+        + field("نموذج البديلة التانية — اختياري", "backup_model",
+                settings.get("backup_model", ""))
+        + field("معرف حساب كلاودفلير", "cf_account_id",
+                settings.get("cf_account_id", ""))
+        + secret("رمز وصول كلاودفلير", "cf_token",
+                 settings.get("cf_token"), "حط الرمز هنا")
+        + field("نموذج كلاودفلير", "cf_model",
+                settings.get("cf_model", ""),
+                placeholder="@cf/google/gemma-4-26b-a4b-it")
+        + f"</div>"
+        f"{''.join('<p class=meta>' + esc(line) + '</p>' for line in ai_msg or [])}"
+        f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
+        f"formaction=\"/ai-test\">اختبر المفاتيح والنماذج</button></div></details>"
+        f"<details class=\"card-details\"><summary>بيانات الموقع</summary>"
+        f"<p class=meta>بيانات مدير الموقع للرفع، بتتحفظ على هاتفك بس وما بتظهرش.</p>"
+        f"<div class=\"settings-grid\">"
+        + field("بريد مدير الموقع", "site_admin_email",
+                settings.get("site_admin_email", ""))
+        + secret("كلمة سر مدير الموقع", "site_admin_password",
+                 settings.get("site_admin_password"), "حط كلمة السر هنا")
+        + f"</div></details>"
+        f"<div class=\"row\"><button type=\"submit\">حفظ الإعدادات</button></div>"
+        f"</form>"
+        f"<h2>قواعدي المضافة</h2>{rule_rows}"
+        f"<details class=\"card-details\"><summary>النصوص المتجاهلة</summary>"
+        f"{ignored_rows}</details>")
+
+
+def render_upload_status(items, site_prices, csrf):
+    """حالة الرفع: اللي اتضغط رفعه يظهر هنا بحالته ولينك منتجه."""
+    labels = {"uploading": "بيترفع…", "uploaded": "اترفع ✓",
+              "failed": "وقع الرفع"}
+    if not items:
+        body = ("<h2>حالة الرفع</h2><p class=\"meta\">لا موديلات اترفعت "
+                "أو بتترفع بعد — اعتمد من المراجعة ودوس ارفع على الموقع.</p>")
+        return page("حالة الرفع", body)
+    cards = ""
+    for item in items:
+        state = item.get("upload_state") or ""
+        price = site_prices.get(item["key"]) or ""
+        link = item.get("uploaded_link") or ""
+        cards += (
+            f"<div class=\"upload-card\" data-key=\"{esc(item['key'])}\">"
+            f"<div><b>{esc(item.get('name') or item.get('code') or 'موديل')}</b>"
+            f"<div class=\"meta\">{esc(item.get('code') or '')} "
+            f"{esc(price)} جنيه</div>"
+            f"<p class=\"bad upload-error\">{esc(item.get('upload_error') or '')}</p></div>"
+            f"<span class=\"badge upload-badge state-{esc(state)}\">{labels.get(state, state)}</span>"
+            f"<a class=\"upload-link\" href=\"{esc(link)}\" target=\"_blank\" "
+            f"rel=\"noopener\" style=\"display:{'' if link else 'none'}\">افتح المنتج</a>"
+            f"<form class=\"upload-retry\" method=\"post\" action=\"/review-upload\" "
+            f"style=\"display:{'' if state == 'failed' else 'none'}\">"
+            f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+            f"<input type=\"hidden\" name=\"key\" value=\"{esc(item['key'])}\">"
+            f"<button type=\"submit\">أعد الرفع</button></form></div>")
+    return page("حالة الرفع",
+                f"<h2>حالة الرفع</h2><div id=\"upload-state\">{cards}</div>")
 
 
 # ---------- صفحة المراجعة بالتصميم النهائي المعتمد ----------
@@ -640,15 +893,30 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
             f"<form method=\"post\" action=\"/review-approve\" class=\"rev-card\">"
             f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
             f"<input type=\"hidden\" name=\"key\" value=\"{key}\">"
-            f"<div class=\"rev-head\"><p class=\"rev-name\">"
-            f"{esc(item.get('name') or 'الاسم لسه بيتحلل')}</p>"
+            f"<div class=\"rev-head\"><div class=\"rev-name-row\">"
+            f"<p class=\"rev-name\">{esc(item.get('name') or 'الاسم لسه بيتحلل')}</p>"
+            f"<details><summary class=\"btn secondary\">عدّل البيانات</summary>"
+            f"<label>الاسم</label><input name=\"name\" value=\"{esc(item.get('name') or '')}\">"
+            f"<label>الكود</label><input name=\"code\" value=\"{esc(item.get('code') or '')}\">"
+            f"<label>سعر الموقع</label><input type=\"number\" name=\"site_price\" "
+            f"value=\"{esc(price)}\">{size_btns}"
+            f"<label>مقاسات/أبعاد مكتوبة</label><input name=\"sizes_text\" "
+            f"value=\"{esc('، '.join(str(x) for x in sizes))}\">"
+            f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
+            f"formaction=\"/review-data\">حفظ البيانات</button></div></details></div>"
+            f"<div class=\"rev-side\">"
+            f"<details><summary class=\"btn delete-model\">احذف الموديل</summary>"
+            f"<p class=meta>هيتشال من المراجعة والاختيارات خالص.</p>"
+            f"<button class=danger type=submit formaction=/review-remove>"
+            f"تأكيد حذف الموديل</button></details>"
             f"<details><summary class=\"btn secondary\">وصف التاجر</summary>"
-            f"<pre>{esc(item.get('caption') or '')}</pre></details></div>"
-            + (f"<p><span class=\"pill blue\">{esc(item['code'])}</span></p>"
+            f"<pre>{esc(item.get('caption') or '')}</pre></details></div></div>"
+            f"<div class=\"rev-pills\">"
+            + (f"<span class=\"pill blue\">{esc(item['code'])}</span>"
                if item.get("code") else "")
-            + (f"<p>{sizes_pill}</p>" if sizes_pill else "")
-            + f"<p><span class=\"pill red\">{esc(price)} جنيه</span> "
-              f"<span class=\"meta\">{esc(status)}</span></p>"
+            + sizes_pill
+            + f"<span class=\"pill red\">{esc(price)} جنيه</span>"
+              f"<span class=\"meta\">{esc(status)}</span></div>"
               f"<div class=\"cat-row\">{cat_btns}</div>"
             + (f"<p class=\"bad\">خطأ جلب الصور: {esc(item['error'])}</p>"
                if item.get("error") else "")
@@ -662,27 +930,13 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
             + (f"<div class=\"photo-grid\">{photos_html}</div>{undo}"
                if item["photos_ready"] else
                "<p class=\"meta\">الصور الأصلية لسه بتتجاب…</p>")
-            + f"<details><summary>عدّل البيانات</summary>"
-              f"<label>الاسم</label><input name=\"name\" value=\"{esc(item.get('name') or '')}\">"
-              f"<label>الكود</label><input name=\"code\" value=\"{esc(item.get('code') or '')}\">"
-              f"<label>سعر الموقع</label><input type=\"number\" name=\"site_price\" "
-              f"value=\"{esc(price)}\">{size_btns}"
-              f"<label>مقاسات/أبعاد مكتوبة</label><input name=\"sizes_text\" "
-              f"value=\"{esc('، '.join(str(x) for x in sizes))}\">"
-              f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
-              f"formaction=\"/review-data\">حفظ البيانات</button></div></details>"
             + (f"<p class=\"bad\">{esc('؛ '.join(probs))}</p>" if probs else "")
-            + (f"<p class=\"ok\">اترفع على الموقع: "
-               f"<a href=\"{esc(item['uploaded_link'])}\" target=_blank "
-               f"rel=noopener>افتح المنتج</a></p>"
+            + (f"<p><a class=\"upload-link\" href=\"{esc(item['uploaded_link'])}\" "
+               f"target=_blank rel=noopener>افتح المنتج على الموقع</a></p>"
                if item.get("uploaded_link") else
                f"<div class=row><button type=submit "
                f"formaction=/review-upload>ارفع على الموقع</button></div>"
                if item.get("approved") else "")
-            + f"<details><summary>احذف الموديل من الاختيارات</summary>"
-              f"<p class=meta>هيتشال من المراجعة والاختيارات خالص.</p>"
-              f"<button class=danger type=submit formaction=/review-remove>"
-              f"تأكيد حذف الموديل</button></details>"
             + f"<div class=\"approve-bar\"><button type=\"submit\">"
               f"{'معتمد ✓' if item.get('approved') else 'اعتمد الموديل'}</button></div>"
               f"</form>")

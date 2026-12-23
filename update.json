@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -43,6 +43,10 @@
       "sha256": "aaa5e954b80e164bd51e957e16eadc82ac0fc041f99696434495301b98931dfc"
     },
     {
+      "path": "app/rules/shoe_name.py",
+      "sha256": "5ad4221e5de401d155ba629c782c3878ad92b23ace4bbabecffdbeef48264f19"
+    },
+    {
       "path": "app/rules/user_rules.py",
       "sha256": "11e7b48110aeb5317f924848511f965bfb823fff6cd7c7e563f234645affe93c"
     },
@@ -52,11 +56,11 @@
     },
     {
       "path": "app/services/catalog.py",
-      "sha256": "e675394ed04a1c4222f5b14d75f8b76b03c6df434bc5efecd247142e4070e0e5"
+      "sha256": "c35e4eb73b918c572adb5b3afa8ea513cee1c46a086dd2752605e60493dde745"
     },
     {
       "path": "app/services/selection.py",
-      "sha256": "439c2e1f609687dfab7f5dc055497bc60e8eda791b52ffed9a180c6a684f26ad"
+      "sha256": "225f3bcfe3e3cca17f264cc6f2ae9547679ed2269e0bfb0fda584c66ac036d63"
     },
     {
       "path": "app/services/self_update.py",
@@ -64,7 +68,7 @@
     },
     {
       "path": "app/services/upload.py",
-      "sha256": "2e294d80c2cd5a07a25c54985d67483df8a24b436be947d6ea2422c60da89352"
+      "sha256": "a92f59d659841c2b7760c2d8c8d727c0b086c0d062aa140ca0e72f4696b9b579"
     },
     {
       "path": "app/telegram/__init__.py",
@@ -88,15 +92,15 @@
     },
     {
       "path": "app/web/cat_icons.py",
-      "sha256": "5e298fdd5133cbef415504e2f5280785e96ccdca55e223fc11e75649e5729f0a"
+      "sha256": "963853586f23da97b2470f5fd21a7c646f8992e236a819561ffa9074cf65313d"
     },
     {
       "path": "app/web/server.py",
-      "sha256": "e3ef364810877eb45759d5788d10f210fe489616edf7aa68965aca7dbdf5f824"
+      "sha256": "61c863ee9107315020bb6dc6c8f3c7554e948c60fbd50642be40e1459ee15f1b"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "b62aebc2ff13105e70d9ed8132e0da94cbc519b21a1def8994a5dde885a385cb"
+      "sha256": "6f4a704e1b75b0d55caf84e1e22bd40cd02dbfb9f6d7fef90bc282c73a57cdd0"
     },
     {
       "path": "termux/install.sh",
@@ -120,8 +124,8 @@
     },
     {
       "path": "VERSION",
-      "sha256": "c4a2383a03bdb6739d16a0e24058e4b9c7da4e63d203e0be2f448868cc03c530"
+      "sha256": "fe650098093fad42070e8a2cacfb216a6c416af57bd26dd6ff479fef69f8bc71"
     }
   ],
-  "signature": "ffd6e93117c2b42b64b07ecf7deb08e113d99e0667cf90306a8397f57b0134a510bfe6e16b9cf702c37022550794cc7f9f7f2ca29e123b3d9b7c14a68603a807"
+  "signature": "3614b726cfc1083cbc2bdabc01f2723e882f9596b812dfc54416c080f31bd83691945ac659a75d2ee98aaa1f8a9a39d97fb3b5307d1a738fc09d460c63d57109"
 }
