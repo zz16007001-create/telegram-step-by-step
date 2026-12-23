@@ -123,6 +123,19 @@ button.delete-model{background:#d92d20;width:100%}
 .chan-row input{width:auto;margin:0}
 .days-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0}
 .days-row .days-field{flex:0 0 130px}.days-row label{margin:0 0 4px}
+.filter-card{background:#fff;border:1px solid #d8d0bc;border-radius:12px;padding:2px 10px;margin:4px 0}
+.filter-card>summary{font-size:13px;padding:3px 0;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folder-tabs{display:flex;gap:6px;margin:6px 0}
+.folder-tabs label{flex:1;margin:0}
+.folder-tabs input{display:none}
+.folder-tabs span{display:block;text-align:center;background:#eef0e4;color:#2f5d3a;border-radius:10px;padding:7px 4px;font-weight:800;font-size:14px}
+.folder-tabs input:checked+span{background:#2f5d3a;color:#fff}
+.date-row{display:flex;gap:6px;align-items:flex-end;margin:6px 0}
+.date-row label{flex:1;margin:0;font-size:13px}
+.date-row input{padding:6px;font-size:14px}
+.quick-row,.filter-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.quick-row button,.filter-actions button{flex:1;padding:7px 4px;font-size:13px}
+.chan-list{max-height:300px;overflow:auto;border-top:1px solid #efe9da;margin-top:4px}
 .last-update{font-size:12px;color:#7a7568;margin:4px 0}
 details.card-details{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:10px 12px;margin:10px 0}
 details.card-details>summary{font-size:16px}
@@ -310,7 +323,9 @@ document.addEventListener('submit', async (e)=>{
       setTimeout(()=>submitter.textContent=old,1800); return;
     }
     if(action.includes('/refresh')&&!action.includes('stop')){
-      toast('بدأ التحديث'); pollProgress(); return;
+      toast('بدأ التحديث');
+      if(data.redirect) history.pushState(null,'',data.redirect);
+      pollProgress(); return;
     }
     if(action.includes('/refresh-stop')){ toast('بيوقف التحديث'); return; }
     if(action.includes('/settings')){ toast('اتحفظت الإعدادات ✓'); return; }
@@ -695,54 +710,102 @@ def render_digest(models, folder, site_prices, csrf, progress,
                               empty_text=empty))
 
 
+FOLDER_LABELS = {"احذية": "أحذية", "شنط": "شنط", "دهب": "دهب صيني"}
+
+
 def render_preview(channels, selected, models_by_channel, site_prices,
-                   csrf, progress, days=1):
-    """المعاينة: اختيار قنوات بتصميم احترافي مقسم أحذية/شنط/دهب،
-    كل قسم مضغوط وقنواته مخفية، واعرض جنب الخانة. التحديث لقناة
-    أو أكثر أو الكل من هنا، والموديلات بالتوالي قناة قناة."""
+                   csrf, progress, days=1, folder="احذية",
+                   date_from="", date_to="", saved_ids=None):
+    """المعاينة بفلتر عرض مضغوط يفتح بالضغط: قسم أحذية/شنط/دهب
+    صيني يجيب قسمه بس، مدة من تاريخ إلى تاريخ، وقناة أو عدة
+    قنوات. التحديث للمختارة أو القسم كله أو الكل، والموديلات
+    بالتوالي قناة قناة. الفلتر محفوظ فلا يختفي لو خرج ورجع."""
+    if folder not in FOLDERS:
+        folder = FOLDERS[0]
     selected_ids = [c.id for c in selected]
-    back = "/preview" + ("?" + "&".join(f"channel={i}"
-                                         for i in selected_ids)
-                         if selected_ids else "")
-    sections = ""
-    for folder in FOLDERS:
-        chans = sorted((c for c in channels.values() if c.folder == folder),
-                       key=lambda c: c.name)
-        rows = "".join(
-            f"<label class=\"chan-row\"><input type=\"checkbox\" name=\"channel\" "
-            f"value=\"{c.id}\" {'checked' if c.id in selected_ids else ''}>"
-            f"{esc(c.name)}</label>" for c in chans)
-        sections += (f"<details><summary>{esc(folder)} ({len(chans)})</summary>"
-                     f"{rows}</details>")
-    picker_label = (f"القنوات المختارة: {len(selected_ids)}"
-                    if selected_ids else "اختر القنوات")
+    saved_ids = list(saved_ids if saved_ids is not None else selected_ids)
+    params = [("applied", "1"), ("folder", folder),
+              ("from", date_from), ("to", date_to)]
+    params += [("channel", str(i)) for i in saved_ids]
+    back = "/preview?" + "&".join(f"{k}={quote(str(v))}" for k, v in params)
+    tabs = "".join(
+        f"<label><input type=\"radio\" name=\"folder\" value=\"{esc(f)}\" "
+        f"{'checked' if f == folder else ''} onchange=\"this.form.submit()\">"
+        f"<span>{esc(FOLDER_LABELS[f])}</span></label>" for f in FOLDERS)
+    chans = sorted((c for c in channels.values() if c.folder == folder),
+                   key=lambda c: c.name)
+    rows = "".join(
+        f"<label class=\"chan-row\"><input type=\"checkbox\" name=\"channel\" "
+        f"value=\"{c.id}\" {'checked' if c.id in saved_ids else ''}>"
+        f"{esc(c.name)}</label>" for c in chans)
+    # قنوات أقسام تانية مختارة قبل كده تفضل محفوظة ولو مش ظاهرة هنا
+    hidden_saved = "".join(
+        f"<input type=\"hidden\" name=\"channel\" value=\"{i}\">"
+        for i in saved_ids
+        if i in channels and channels[i].folder != folder)
+    total = sum(len(models_by_channel.get(c.id, [])) for c in selected)
+    summary = (f"فلتر العرض — {FOLDER_LABELS[folder]} • "
+               f"من {date_from} إلى {date_to} • "
+               f"{len(selected_ids)} قناة • {total} موديل")
+    quick = "".join(
+        f"<button class=\"secondary\" type=\"button\" "
+        f"onclick=\"setRange({n})\">{label}</button>"
+        for n, label in ((0, "اليوم"), (1, "يومين"), (6, "أسبوع"),
+                         (29, "شهر")))
     body = (f"<h2>المعاينة</h2>{progress_box(progress, csrf, back)}"
-            f"<form method=\"get\" action=\"/preview\"><div class=\"picker-row\">"
-            f"<details class=\"picker\"><summary>{picker_label}</summary>"
-            f"{sections}</details>"
-            f"<button type=\"submit\">اعرض</button></div></form>")
+            f"<form id=\"preview-filter\" method=\"get\" action=\"/preview\">"
+            f"<input type=\"hidden\" name=\"applied\" value=\"1\">{hidden_saved}"
+            f"<details class=\"filter-card\"><summary>{esc(summary)}</summary>"
+            f"<div class=\"folder-tabs\">{tabs}</div>"
+            f"<div class=\"date-row\">"
+            f"<label>من تاريخ<input type=\"date\" id=\"date-from\" "
+            f"name=\"from\" value=\"{esc(date_from)}\" required></label>"
+            f"<label>إلى تاريخ<input type=\"date\" id=\"date-to\" "
+            f"name=\"to\" value=\"{esc(date_to)}\" required></label></div>"
+            f"<div class=\"quick-row\">{quick}</div>"
+            f"<div class=\"filter-actions\">"
+            f"<button class=\"secondary\" type=\"button\" "
+            f"onclick=\"markSection()\">علّم على قنوات القسم كله</button>"
+            f"<button type=\"submit\">اعرض</button></div>"
+            f"<div class=\"chan-list\">{rows}</div>"
+            f"</details></form>"
+            "<script>"
+            "function iso(d){return d.toISOString().slice(0,10)}"
+            "function setRange(n){const t=new Date();const f=new Date();"
+            "f.setDate(t.getDate()-n);"
+            "document.getElementById('date-from').value=iso(f);"
+            "document.getElementById('date-to').value=iso(t)}"
+            "function markSection(){document.querySelectorAll("
+            "'#preview-filter .chan-row input').forEach(c=>c.checked=true)}"
+            "</script>")
     hidden = "".join(f"<input type=\"hidden\" name=\"channels\" value=\"{i}\">"
                      for i in selected_ids)
-    update_btn = (f"<button type=\"submit\">"
+    update_btn = (f"<button type=\"submit\" name=\"scope\" value=\"selected\">"
                   f"{'حدّث القناة' if len(selected_ids) <= 1 else 'حدّث القنوات المختارة'}"
                   f"</button>" if selected_ids else "")
     body += (f"<form method=\"post\" action=\"/refresh\">"
              f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
              f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">{hidden}"
-             f"<div class=\"days-row\"><div class=\"days-field\">"
-             f"<label>عدد أيام التحديث</label>"
-             f"<input type=\"number\" name=\"days\" min=\"1\" max=\"30\" "
-             f"inputmode=\"numeric\" value=\"{esc(days)}\"></div>"
-             f"{update_btn}"
+             f"<input type=\"hidden\" name=\"folder\" value=\"{esc(folder)}\">"
+             f"<input type=\"hidden\" name=\"from\" value=\"{esc(date_from)}\">"
+             f"<input type=\"hidden\" name=\"to\" value=\"{esc(date_to)}\">"
+             f"<div class=\"filter-actions\">{update_btn}"
              f"<button class=\"secondary\" type=\"submit\" name=\"scope\" "
-             f"value=\"all\">حدّث الكل</button></div></form>")
+             f"value=\"folder\">حدّث القسم ده</button>"
+             f"<button class=\"secondary\" type=\"submit\" name=\"scope\" "
+             f"value=\"all\">حدّث الكل</button></div>"
+             f"<p class=\"meta\">عدد أيام التحديث: {esc(days)} "
+             f"(من المدة المختارة)</p></form>")
+    if not selected:
+        body += ("<p class=\"meta\">افتح فلتر العرض وعلّم على قناة "
+                 "أو أكثر ودوس اعرض.</p>")
     for channel in selected:
         body += (f"<h2>{esc(channel.name)}</h2>"
                  + models_grid(models_by_channel.get(channel.id, []),
                                site_prices, csrf, back, show_prices=False,
-                               form_id=f'models-form-{channel.id}'))
+                               form_id=f'models-form-{channel.id}',
+                               empty_text="لا موديلات في المدة دي."))
     return page("المعاينة", body)
-
 
 def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=None):
     shapes = shapes or {}

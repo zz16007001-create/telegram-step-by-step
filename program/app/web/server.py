@@ -6,6 +6,7 @@
 import json
 import secrets
 import threading
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -132,14 +133,63 @@ def make_handler(login_state, job=None,
                         next_at=catalog.digest_boundaries()[2].isoformat()))
                 if u.path == "/preview":
                     _, channels = load_rules()
+                    saved = catalog.preview_filter()
+                    today = datetime.now(catalog.CAIRO).date()
+                    refresh_days = catalog.settings()["refresh_days"]
+                    default_from = (today - timedelta(
+                        days=refresh_days - 1)).isoformat()
                     ids = [int(v) for v in q.get("channel") or []
                            if v.isdigit() and int(v) in channels]
-                    selected = [channels[i] for i in dict.fromkeys(ids)]
+                    if "applied" in q or "folder" in q or ids:
+                        folder = (q.get("folder") or [saved.get("folder")
+                                                       or "احذية"])[0]
+                        if folder not in ("احذية", "شنط", "دهب"):
+                            folder = "احذية"
+                        if ids and "folder" not in q:
+                            folder = channels[ids[0]].folder
+                        date_from = (q.get("from") or
+                                     [saved.get("from") or default_from])[0]
+                        date_to = (q.get("to") or
+                                   [saved.get("to") or today.isoformat()])[0]
+                        saved_ids = list(dict.fromkeys(ids))
+                        catalog.save_preview_filter(
+                            folder, date_from, date_to, saved_ids)
+                    else:
+                        folder = saved.get("folder") or "احذية"
+                        if folder not in ("احذية", "شنط", "دهب"):
+                            folder = "احذية"
+                        date_from = saved.get("from") or default_from
+                        date_to = saved.get("to") or today.isoformat()
+                        saved_ids = [int(i) for i in
+                                     saved.get("channels") or []
+                                     if str(i).isdigit()
+                                     and int(i) in channels]
+                    try:
+                        start_day = datetime.strptime(
+                            date_from, "%Y-%m-%d").date()
+                        end_day = datetime.strptime(
+                            date_to, "%Y-%m-%d").date()
+                    except ValueError:
+                        start_day = today - timedelta(days=refresh_days - 1)
+                        end_day = today
+                        date_from, date_to = (start_day.isoformat(),
+                                              end_day.isoformat())
+                    if start_day > end_day:
+                        start_day, end_day = end_day, start_day
+                        date_from, date_to = (start_day.isoformat(),
+                                              end_day.isoformat())
+                    days = catalog.clamp_days(
+                        (today - start_day).days + 1)
+                    selected = [channels[i] for i in saved_ids
+                                if channels[i].folder == folder]
                     chosen = selection.selected_keys()
                     by_channel = {}
                     for channel in selected:
-                        models = catalog.apply_merges(
-                            catalog.cached_models(channel_id=channel.id))
+                        models = catalog.filter_models_by_date(
+                            catalog.apply_merges(
+                                catalog.cached_models(
+                                    channel_id=channel.id)),
+                            date_from, date_to)
                         for m in models:
                             m["selected"] = m["key"] in chosen
                         by_channel[channel.id] = models
@@ -147,8 +197,9 @@ def make_handler(login_state, job=None,
                                 "last_update": catalog.last_updated_at()}
                     return self._send(views.render_preview(
                         channels, selected, by_channel,
-                        catalog.site_prices(), csrf, progress,
-                        days=catalog.settings()["refresh_days"]))
+                        catalog.site_prices(), csrf, progress, days=days,
+                        folder=folder, date_from=date_from,
+                        date_to=date_to, saved_ids=saved_ids))
                 if u.path == "/upload-status":
                     return self._send(views.render_upload_status(
                         selection.upload_items(), catalog.site_prices(),
@@ -267,12 +318,53 @@ def make_handler(login_state, job=None,
                     values = form.get("channels") or []
                     _, channels = load_rules()
                     scope = (form.get("scope") or [""])[0]
-                    ids = (list(channels) if scope == "all" or values == ["all"]
-                           else [int(v) for v in values if v.isdigit()
-                                 and int(v) in channels])
-                    days = catalog.save_settings(
-                        {"refresh_days": (form.get("days") or ["1"])[0]}
-                    )["refresh_days"]
+                    folder = (form.get("folder") or [""])[0]
+                    if scope == "all" or values == ["all"]:
+                        ids = list(channels)
+                    elif scope == "folder":
+                        ids = [c.id for c in channels.values()
+                               if c.folder == folder]
+                    else:
+                        ids = [int(v) for v in values if v.isdigit()
+                               and int(v) in channels]
+                    if form.get("days"):
+                        days = catalog.save_settings(
+                            {"refresh_days": form["days"][0]}
+                        )["refresh_days"]
+                    elif form.get("from"):
+                        try:
+                            start_day = datetime.strptime(
+                                form["from"][0], "%Y-%m-%d").date()
+                            today = datetime.now(catalog.CAIRO).date()
+                            days = catalog.clamp_days(
+                                (today - start_day).days + 1)
+                        except ValueError:
+                            days = catalog.settings()["refresh_days"]
+                        catalog.save_settings({"refresh_days": days})
+                    else:
+                        days = catalog.settings()["refresh_days"]
+                    if folder in ("احذية", "شنط", "دهب") and form.get("from"):
+                        # تحديث قسم كله يعلّم على قنواته في الفلتر المحفوظ
+                        kept = catalog.preview_filter().get("channels") or []
+                        marked = (ids if scope == "folder" else
+                                  [int(v) for v in values if v.isdigit()])
+                        merged = list(dict.fromkeys(
+                            [int(i) for i in kept
+                             if str(i).isdigit() and int(i) in channels
+                             and channels[int(i)].folder != folder]
+                            + marked))
+                        catalog.save_preview_filter(
+                            folder, form["from"][0],
+                            (form.get("to") or [""])[0], merged)
+                        if scope == "folder":
+                            # رابط الرجوع بالتعليم الجديد، فإعادة عرض
+                            # الصفحة بعد انتهاء التحديث لا تمسحه
+                            back = ("/preview?applied=1&folder="
+                                    + quote(folder)
+                                    + f"&from={form['from'][0]}"
+                                    + f"&to={(form.get('to') or [''])[0]}"
+                                    + "".join(f"&channel={i}"
+                                              for i in merged))
                     if ids:
                         job.start(ids, days)
                     return self._redirect(back if back != "/" else "/preview")

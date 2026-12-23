@@ -19,7 +19,7 @@ from app.rules.engine import load_rules, normalize_gold
 SETTINGS = JsonStore(DATA / "settings.json", DEFAULT_SETTINGS)
 STATE = JsonStore(DATA / "state.json",
                   {"site_prices": {}, "merges": [], "ignored_texts": [],
-                   "digest_cleared_keys": []})
+                   "digest_cleared_keys": [], "preview_filter": {}})
 CACHE = JsonStore(DATA / "catalog.json", {})  # المعاينة فقط
 DIGEST = JsonStore(DATA / "digest.json",
                    {"batches": [], "last_boundary": None})
@@ -401,6 +401,41 @@ def model_by_key(key):
                 if model.get("key") == key:
                     return model
     return None
+
+
+def preview_filter():
+    """فلتر المعاينة المحفوظ: القسم والمدة والقنوات، يفضل زي ما سابه
+    لو خرج لصفحة تانية ورجع، ويبقى بعد تحديث البرنامج في data/."""
+    saved = STATE.read().get("preview_filter") or {}
+    return saved if isinstance(saved, dict) else {}
+
+
+def save_preview_filter(folder, date_from, date_to, channel_ids):
+    value = {"folder": folder, "from": date_from, "to": date_to,
+             "channels": [int(i) for i in channel_ids]}
+    STATE.update(lambda s: {**s, "preview_filter": value})
+    return value
+
+
+def filter_models_by_date(models, date_from, date_to):
+    """موديلات المدة المختارة بس، بتاريخ البوست بتوقيت القاهرة،
+    والطرفان داخلين. موديل بلا تاريخ لا يدخل مدة محددة."""
+    def day(value):
+        try:
+            return datetime.strptime(str(value), "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            return None
+    start, end = day(date_from), day(date_to)
+    if start is None or end is None:
+        return models
+    if start > end:
+        start, end = end, start
+    out = []
+    for model in models:
+        when = _parse_iso(model.get("date"))
+        if when and start <= when.astimezone(CAIRO).date() <= end:
+            out.append(model)
+    return out
 
 
 def cached_models(folder=None, channel_id=None):
