@@ -66,6 +66,18 @@ def toggle(model):
     return True
 
 
+def remove(key):
+    """حذف موديل بالكامل من الاختيارات من صفحة المراجعة."""
+    before = items()
+    _save(lambda s: {**s, "items": [x for x in s["items"]
+                                    if x["key"] != key]})
+    return len(before) != len(items())
+
+
+def mark_uploaded(key, link):
+    _update_item(key, lambda x: x.update(uploaded_link=link))
+
+
 def _update_item(key, fn):
     def apply(state):
         item = _find(state, key)

@@ -14,7 +14,7 @@ from app.config import BASE, DATA, ORIGINALS, PORT
 from app.rules import user_rules
 from app.rules.engine import load_rules
 from app.ai import providers
-from app.services import catalog, selection, self_update
+from app.services import catalog, selection, self_update, upload
 from app.web import views
 from app.web.cat_icons import ICONS as CAT_ICONS
 from app.web.auth import COOKIE, COOKIE_MAX_AGE, LoginState
@@ -295,6 +295,17 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                     except ValueError as e:
                         return self._error(str(e))
                     return self._redirect("/review")
+                if u.path == "/review-remove":
+                    key = (form.get("key") or [""])[0]
+                    selection.remove(key)
+                    catalog.save_site_prices({key: ""})
+                    return self._redirect("/review")
+                if u.path == "/review-upload":
+                    try:
+                        upload.upload_item((form.get("key") or [""])[0])
+                    except upload.UploadError as e:
+                        return self._error(str(e))
+                    return self._redirect("/review")
                 if u.path == "/unmerge":
                     catalog.unmerge((form.get("merge_id") or [""])[0])
                     return self._redirect(back)
@@ -336,8 +347,9 @@ def make_handler(login_state, job=None, check_access=None, load_access=None,
                         **{f: (form.get(f) or [""])[0] for f in
                            ("gemini_key", "light_model", "strong_model",
                             "backup_key", "backup_model",
-                            "cf_account_id", "cf_token",
-                            "cf_model")}})
+                            "cf_account_id", "cf_token", "cf_model",
+                            "site_admin_email",
+                            "site_admin_password")}})
                     if u.path == "/settings":
                         return self._redirect("/more")
                     _, channels = load_rules()

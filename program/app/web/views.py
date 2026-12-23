@@ -511,6 +511,14 @@ def render_more(settings, user_rules, channels, csrf, update_msg="",
                 f"<input type=\"text\" name=\"cf_model\" dir=\"ltr\" "
                 f"value=\"{esc(settings.get('cf_model', ''))}\" "
                 f"placeholder=\"@cf/google/gemma-4-26b-a4b-it\">"
+                f"<h2>بيانات الموقع</h2>"
+                f"<p class=meta>بيانات مدير الموقع للرفع، بتتحفظ على هاتفك بس وما بتظهرش.</p>"
+                f"<label>بريد مدير الموقع</label>"
+                f"<input type=text name=site_admin_email dir=ltr "
+                f"value=\"{esc(settings.get('site_admin_email', ''))}\">"
+                f"<label>كلمة سر مدير الموقع</label>"
+                f"<input type=password name=site_admin_password autocomplete=off "
+                f"placeholder=\"{'محفوظة — اكتب جديدة بس لو هتغيرها' if settings.get('site_admin_password') else 'حط كلمة السر هنا'}\">"
                 f"{''.join('<p class=meta>' + esc(line) + '</p>' for line in ai_msg or [])}"
                 f"<div class=\"row\"><button type=\"submit\">حفظ الإعدادات</button>"
                 f"<button class=\"secondary\" type=\"submit\" formaction=\"/ai-test\">"
@@ -535,13 +543,14 @@ CAT_ICON = {
     "كوتشي": "sub-kotshi.png", "شوز": "sub-shoes.png",
     "هيلز": "sub-heels.png", "صابو": "sub-sabo.png",
     "سليبر": "sub-slipper.png", "هاف بوت": "sub-halfboot.png",
-    "شنط شولدر": "sub-bag-shoulder.png", "كروس": "sub-bag-cross.png",
-    "شنطة كبيرة": "icon-bag.png", "ميني": "icon-bag.png",
+    "شنط باك": "icon-bag.png", "شنط كروس": "sub-bag-cross.png",
+    "شنط شولدر": "sub-bag-shoulder.png", "شنط هاند": "icon-bag.png",
     "بوك & محفظة": "sub-wallet.png", "خاتم": "sub-gold-ring.png",
-    "سلسلة": "sub-gold-necklace.png", "اسورة": "sub-gold-bracelet.png",
+    "سلسلة": "sub-gold-necklace.png", "إسورة": "sub-gold-bracelet.png",
     "حلق": "sub-gold-earring.png"}
-CAT_SHORT = {"هيلز": "هيل", "شنط شولدر": "شولدر",
-             "شنطة كبيرة": "كبيرة", "بوك & محفظة": "بوك"}
+CAT_SHORT = {"هيلز": "هيل", "شنط باك": "باك", "شنط كروس": "كروس",
+             "شنط شولدر": "شولدر", "شنط هاند": "هاند",
+             "بوك & محفظة": "بوك"}
 
 
 def _dot(colour):
@@ -663,6 +672,17 @@ def render_review(items, site_prices, csrf, custom_colours, problems_fn):
               f"<div class=\"row\"><button class=\"secondary\" type=\"submit\" "
               f"formaction=\"/review-data\">حفظ البيانات</button></div></details>"
             + (f"<p class=\"bad\">{esc('؛ '.join(probs))}</p>" if probs else "")
+            + (f"<p class=\"ok\">اترفع على الموقع: "
+               f"<a href=\"{esc(item['uploaded_link'])}\" target=_blank "
+               f"rel=noopener>افتح المنتج</a></p>"
+               if item.get("uploaded_link") else
+               f"<div class=row><button type=submit "
+               f"formaction=/review-upload>ارفع على الموقع</button></div>"
+               if item.get("approved") else "")
+            + f"<details><summary>احذف الموديل من الاختيارات</summary>"
+              f"<p class=meta>هيتشال من المراجعة والاختيارات خالص.</p>"
+              f"<button class=danger type=submit formaction=/review-remove>"
+              f"تأكيد حذف الموديل</button></details>"
             + f"<div class=\"approve-bar\"><button type=\"submit\">"
               f"{'معتمد ✓' if item.get('approved') else 'اعتمد الموديل'}</button></div>"
               f"</form>")

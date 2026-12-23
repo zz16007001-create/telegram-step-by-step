@@ -39,7 +39,8 @@ def save_settings(values):
         current["refresh_days"] = clamp_days(values["refresh_days"])
     for field in ("gemini_key", "light_model", "strong_model",
                   "backup_key", "backup_model",
-                  "cf_account_id", "cf_token", "cf_model"):
+                  "cf_account_id", "cf_token", "cf_model",
+                  "site_admin_email", "site_admin_password"):
         if field in values and str(values[field]).strip():
             current[field] = str(values[field]).strip()
     SETTINGS.write(current)
