@@ -756,7 +756,7 @@ def render_more(settings, user_rules, channels, csrf, update_msg="",
         f"التحديث من هنا على طول، وإعداداتك واتصالك بتيليجرام محفوظة.</p>"
         f"{('<p class=meta>' + esc(update_msg) + '</p>') if update_msg else ''}"
         f"<div class=\"row\">"
-        f"<form method=\"post\" action=\"/update-check\">"
+        f"<form method=\"post\" action=\"/update-check\" data-noajax=\"1\">"
         f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
         f"<button type=\"submit\">تحقق من تحديث</button></form>"
         f"<form method=\"post\" action=\"/update-apply\" data-noajax=\"1\">"
