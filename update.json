@@ -1,5 +1,5 @@
 {
-  "version": "2.1.1",
+  "version": "2.1.2",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "path": "app/ai/providers.py",
-      "sha256": "2e6ff6deeb7a24d4d3f87d6e7c1d64e977bbf4221215e8db69f5caf064788b4e"
+      "sha256": "3e855f62b78e15ab2d483ce0c385f7bfabd8c63d98aa39d6c3a743158a5777fb"
     },
     {
       "path": "app/config.py",
@@ -116,8 +116,8 @@
     },
     {
       "path": "VERSION",
-      "sha256": "7b3ff271f1373cfb97e9e53349794e1450f3794e4c0788c54a2060c7596da821"
+      "sha256": "9f6271951edca02e0c8a669a79930626717b77f0443ad8a327b93a52e4194829"
     }
   ],
-  "signature": "0fc67097037198a5c6ddd35b74a0255a279c3e49216252dfd8d3a27536e9c6488312e97a9da1c0d0fc1d6292e05e214c0d4d477f1dd4de14f1d4419e4ebcf808"
+  "signature": "fbaf489595093a6daf58a8a470526c4727452df6ead243ce22a8b39a37cabfab4ec28e340fd47ec8b55cd44e1644b98fdb8f4899221b53b82cbbbd7394cfd605"
 }

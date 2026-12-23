@@ -7,6 +7,7 @@
 """
 import base64
 import json
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -41,7 +42,16 @@ def _image_part(path):
                             "data": base64.b64encode(data).decode()}}
 
 
+def model_id(model):
+    """يقبل اسم العرض أو المعرف: «Gemini 3.8 Flash» تصبح
+    gemini-3.8-flash، والمعرف الصحيح يبقى كما هو."""
+    name = str(model or "").strip().lower()
+    name = name.removeprefix("models/")
+    return re.sub(r"[\s_]+", "-", name).strip("-")
+
+
 def _gemini(key, model, parts):
+    model = model_id(model)
     if not key or not model:
         raise ProviderError("المفتاح أو اسم النموذج غير مدخل في الإعدادات")
     out = _post_json(
