@@ -30,6 +30,19 @@ def _safe_back(back):
     return quote(back, safe="/?=&%")
 
 
+def _page_params(q):
+    """دفعة كروت صغيرة وبدايتها — التحميل على دفعات مع التمرير."""
+    try:
+        limit = max(12, min(48, int((q.get("limit") or ["24"])[0])))
+    except ValueError:
+        limit = 24
+    try:
+        offset = max(0, int((q.get("offset") or ["0"])[0]))
+    except ValueError:
+        offset = 0
+    return limit, offset
+
+
 def make_handler(login_state, job=None,
                  update_check=None, update_apply=None):
     job = job or catalog.JOB
@@ -127,17 +140,14 @@ def make_handler(login_state, job=None,
                                 "last_update":
                                     catalog.digest_last_updated_at(),
                                 "last_result": catalog.update_status()}
-                    try:
-                        limit = max(20, min(2000, int(
-                            (q.get("limit") or ["80"])[0])))
-                    except ValueError:
-                        limit = 80
+                    limit, offset = _page_params(q)
                     return self._send(views.render_digest(
                         models, folder, catalog.site_prices(), csrf,
                         progress, batch=catalog.current_digest_batch(),
                         queue=catalog.digest_queue_count(),
                         next_at=catalog.digest_boundaries()[2].isoformat(),
-                        limit=limit))
+                        limit=limit, offset=offset,
+                        fragment=bool(q.get("fragment"))))
                 if u.path == "/preview":
                     _, channels = load_rules()
                     saved = catalog.preview_filter()
@@ -230,18 +240,15 @@ def make_handler(login_state, job=None,
                     progress = {**job.progress,
                                 "last_update": catalog.last_updated_at(),
                                 "last_result": catalog.update_status()}
-                    try:
-                        limit = max(20, min(2000, int(
-                            (q.get("limit") or ["80"])[0])))
-                    except ValueError:
-                        limit = 80
+                    limit, offset = _page_params(q)
                     return self._send(views.render_preview(
                         channels, selected, by_channel,
                         catalog.site_prices(), csrf, progress,
                         days=refresh_days,
                         folder=folder, date_from=date_from,
                         date_to=date_to, saved_ids=update_ids,
-                        display_ids=display_ids, limit=limit,
+                        display_ids=display_ids, limit=limit, offset=offset,
+                        fragment=bool(q.get("fragment")),
                         updated_map=catalog.channel_updated_at()))
                 if u.path == "/upload-status":
                     return self._send(views.render_upload_status(

@@ -63,6 +63,14 @@ class JsonStore:
         with self._lock:
             return self._load_locked()
 
+    def peek(self):
+        """النسخة الداخلية للقراءة فقط بلا نسخ عميق — للملفات الكبيرة
+        (كاش الموديلات) اللي نسخها مع كل صفحة كان بيهنج التنقل.
+        المتصل لا يعدل ما رجع أبدًا؛ ينسخ العنصر اللي هيعدله بس."""
+        with self._lock:
+            self._load_locked()
+            return self._cache
+
     def write(self, value):
         with self._lock:
             atomic_write(self.path, json.dumps(value, ensure_ascii=False))

@@ -60,14 +60,14 @@ def save_settings(values):
 
 
 def last_updated_at():
-    times = [e.get("updated_at") or 0 for e in CACHE.read().values()]
+    times = [e.get("updated_at") or 0 for e in CACHE.peek().values()]
     return max(times) if times else None
 
 
 def channel_updated_at():
     """آخر تحديث كل قناة في المعاينة لوحده، يظهر جنب اسمها."""
     return {int(cid): e.get("updated_at")
-            for cid, e in CACHE.read().items()
+            for cid, e in CACHE.peek().items()
             if str(cid).isdigit() and e.get("updated_at")}
 
 
@@ -205,7 +205,7 @@ class RefreshJob:
     def _run_preview(self, channel_ids, days):
         _, channels = load_rules()
         since = datetime.now(timezone.utc) - timedelta(days=days)
-        cache = CACHE.read()
+        cache = CACHE.peek()
         requests, incremental = [], {}
         for cid in channel_ids:
             entry = cache.get(str(cid)) or {}
@@ -366,7 +366,7 @@ def _parse_iso(value):
 
 
 def digest_state():
-    state = DIGEST.read() or {}
+    state = DIGEST.peek() or {}
     return {"batches": state.get("batches", []),
             "last_boundary": state.get("last_boundary")}
 
@@ -519,7 +519,7 @@ def _ignored_set():
 
 
 def _visible(models, folder, ignored):
-    out = [m for m in models
+    out = [dict(m) for m in models
            if (not folder or m.get("folder") == folder)
            and not _is_ignored(m, ignored)]
     out.sort(key=lambda m: m.get("date") or "", reverse=True)
@@ -529,7 +529,7 @@ def _visible(models, folder, ignored):
 def model_by_key(key):
     """موديل بمفتاحه من كاش المعاينة أو دفعات digest، حتى لو كان
     نصه متجاهلًا. الاختيار من أي صفحة يلاقي موديله."""
-    for entry in CACHE.read().values():
+    for entry in CACHE.peek().values():
         for model in entry.get("models", []):
             if model.get("key") == key:
                 return model
@@ -587,7 +587,7 @@ def filter_models_by_date(models, date_from, date_to):
 
 def cached_models(folder=None, channel_id=None):
     """موديلات المعاينة من كاشها وحدها. النصوص المتجاهلة لا تظهر."""
-    models = [m for cid, entry in CACHE.read().items()
+    models = [m for cid, entry in CACHE.peek().items()
               if channel_id is None or int(cid) == int(channel_id)
               for m in entry.get("models", [])]
     return _visible(models, folder, _ignored_set())
@@ -596,7 +596,7 @@ def cached_models(folder=None, channel_id=None):
 def cached_models_by_channel(channel_ids):
     """موديلات قنوات مختارة بقراءة كاش واحدة، لا قراءة كاملة لكل
     قناة — كان من أسباب ثقل المعاينة مع قنوات كتير."""
-    cache = CACHE.read()
+    cache = CACHE.peek()
     ignored = _ignored_set()
     return {int(cid): _visible(
         list((cache.get(str(cid)) or {}).get("models", [])), None, ignored)
@@ -620,8 +620,9 @@ def clear_digest():
     state = digest_state()
     if not state["batches"]:
         return 0
-    done = state["batches"].pop(0)
-    DIGEST.write(state)
+    done = state["batches"][0]
+    DIGEST.write({"batches": state["batches"][1:],
+                  "last_boundary": state.get("last_boundary")})
     return sum(len(e.get("models", []))
                for e in (done.get("channels") or {}).values())
 

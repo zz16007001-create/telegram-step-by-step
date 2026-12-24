@@ -42,7 +42,7 @@ border-radius:10px;padding:8px 6px;font-size:13px;text-align:center;list-style:n
 .merge-menu .merge-box{display:flex;gap:6px;margin-top:6px}
 .merge-menu .merge-box input{flex:1}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden;display:flex;flex-direction:column;height:100%}
+.card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden;display:flex;flex-direction:column;height:100%;content-visibility:auto;contain-intrinsic-size:auto 420px}
 .photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#efe9da;display:block}
 .noimg{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;background:#efe9da;border-radius:10px;color:#7a7568}
 .count{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(43,43,38,.82);color:#fff;
@@ -130,7 +130,7 @@ justify-content:center;gap:6px;white-space:nowrap;background:#2f5d3a;color:#fff}
 .pv-btn:active{transform:translateY(1px)}
 .pv-channels-btn{flex:1;background:#fffdf7;border-color:#cfdcbd;color:#2f5d3a;
 justify-content:space-between}
-.pv-channels-btn .count{font-size:12px;font-weight:600;color:#7a8272}
+.pv-channels-btn .count{position:static;background:none;padding:0;font-size:12px;font-weight:600;color:#7a8272}
 .pv-channels-btn .chev{font-size:11px;color:#7a8272;transition:transform .2s}
 .pv-channels-btn.open .chev{transform:rotate(180deg)}
 .pv-btn-update{background:#2f5d3a;color:#fff;min-width:74px}
@@ -270,7 +270,7 @@ async function swapMain(url){
   const hp=doc.querySelector('header p');
   if(hp) document.querySelector('header p').textContent=hp.textContent;
   restoreInputs(cap); pvRestorePanels(panels); window.scrollTo(0,y);
-  pollProgress(); pollReview(); pollUpload();
+  pollProgress(); pollReview(); pollUpload(); initMore();
 }
 function formDataWith(form, submitter){
   const fd=new FormData(form);
@@ -431,7 +431,7 @@ function pvSyncPanel(panelId, inputName, countId){
       boxes.length+' قناة'+(n?' • محدد '+n:'');
   });
   const count=document.getElementById(countId);
-  if(count) count.textContent=total?'محدد '+total+' قناة':'مفيش قناة محددة';
+  if(count) count.textContent=total?'محدد '+total+' قناة':'';
   return total;
 }
 function pvSyncCounts(){
@@ -455,11 +455,11 @@ async function pvApply(){
   form.querySelectorAll('input[name=channel]:checked')
     .forEach(c=>params.append('update_channel',c.value));
   const url='/preview?'+params.toString();
-  const r=await fetch(url,{headers:{'X-Ajax':'1'}});
-  const doc=new DOMParser().parseFromString(await r.text(),'text/html');
-  const fresh=doc.getElementById('preview-models');
+  // جزء الموديلات بس، لا الصفحة كلها بقوائم قنواتها — أخف بكتير
+  const r=await fetch(url+'&fragment=1',{headers:{'X-Ajax':'1'}});
   const cur=document.getElementById('preview-models');
-  if(fresh&&cur) cur.innerHTML=fresh.innerHTML;
+  if(cur) cur.innerHTML=await r.text();
+  initMore();
   const back=form.querySelector('input[name=back]');
   if(back) back.value=url;
   history.pushState(null,'',url);
@@ -481,6 +481,14 @@ document.addEventListener('click',(e)=>{
   }
   if(showBtn){
     e.preventDefault();
+    // الفلترة بقوائمها تتقفل على طول ويظهر بوستات القناة
+    ['pv-filter-panel','pv-filter-channels-panel'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el) el.classList.remove('open'); });
+    ['pv-filter-btn','pv-filter-channels-btn'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el){ el.classList.remove('open');
+        el.setAttribute('aria-expanded','false'); } });
     pvApply().then(()=>window.scrollTo({top:0,behavior:'smooth'}))
       .catch(()=>toast('تعذر العرض'));
   }
@@ -709,8 +717,37 @@ async function pollUpload(){
     if(anyUploading) uploadTimer=setTimeout(pollUpload,2000);
   }catch(e){ uploadTimer=setTimeout(pollUpload,3000); }
 }
+// تحميل على دفعات مع التمرير: أول دفعة صغيرة، وكل ما يقرب من
+// آخر المعروض تتجاب الدفعة اللي بعدها جزءًا بس وتتلزق مكانها،
+// فلا الصفحة تحمل مئات الكروت والصور مرة واحدة وتهنج.
+let moreObserver=null, moreLoading=false;
+async function loadMore(link){
+  if(moreLoading||!link) return; moreLoading=true;
+  link.textContent='بيحمل…';
+  try{
+    const r=await fetch(link.href+'&fragment=1',
+                        {headers:{'X-Ajax':'1'}});
+    const tpl=document.createElement('template');
+    tpl.innerHTML=(await r.text()).trim();
+    link.replaceWith(tpl.content);
+  }catch(e){ link.textContent='اعرض المزيد'; }
+  moreLoading=false; initMore();
+}
+function initMore(){
+  const link=document.querySelector('a.more-models[data-more]');
+  if(moreObserver) moreObserver.disconnect();
+  if(!link||!('IntersectionObserver' in window)) return;
+  moreObserver=new IntersectionObserver(entries=>{
+    if(entries.some(x=>x.isIntersecting)) loadMore(link);
+  },{rootMargin:'700px'});
+  moreObserver.observe(link);
+}
+document.addEventListener('click',(e)=>{
+  const link=e.target.closest('a.more-models[data-more]');
+  if(link){ e.preventDefault(); loadMore(link); }
+});
 document.addEventListener('DOMContentLoaded',()=>{
-  pvSyncCounts(); pollProgress(); pollReview(); pollUpload();
+  pvSyncCounts(); pollProgress(); pollReview(); pollUpload(); initMore();
 });
 """
 
@@ -876,7 +913,8 @@ _MONTHS_AR = ("يناير", "فبراير", "مارس", "أبريل", "مايو"
 
 
 def _post_date(model):
-    """تاريخ البوست رقم واسم الشهر بس، بتوقيت القاهرة."""
+    """تاريخ البوست: النهارده/امبارح، وأقدم من كده رقم واسم الشهر
+    بس، بتوقيت القاهرة — وبيتعدل لوحده مع مرور الأيام."""
     raw = model.get("date")
     if not raw:
         return ""
@@ -884,9 +922,16 @@ def _post_date(model):
         when = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
     except ValueError:
         return ""
+    from zoneinfo import ZoneInfo
+    cairo = ZoneInfo("Africa/Cairo")
     if when.tzinfo is not None:
-        from zoneinfo import ZoneInfo
-        when = when.astimezone(ZoneInfo("Africa/Cairo"))
+        when = when.astimezone(cairo)
+    today = datetime.now(cairo).date()
+    if when.date() == today:
+        return "النهارده"
+    from datetime import timedelta
+    if when.date() == today - timedelta(days=1):
+        return "امبارح"
     return f"{when.day} {_MONTHS_AR[when.month - 1]}"
 
 
@@ -1009,8 +1054,12 @@ def _batch_label(batch, queue=0, next_at=None):
     return f"<p class=\"meta\">{esc(label)}</p>"
 
 
+PAGE_SIZE = 24  # دفعة الكروت الواحدة؛ اللي بعدها مع التمرير
+
+
 def render_digest(models, folder, site_prices, csrf, progress,
-                  batch=None, queue=0, next_at=None, limit=80):
+                  batch=None, queue=0, next_at=None, limit=PAGE_SIZE,
+                  offset=0, fragment=False):
     if folder not in FOLDERS:
         folder = FOLDERS[0]
     tabs = "".join(
@@ -1022,16 +1071,19 @@ def render_digest(models, folder, site_prices, csrf, progress,
               f"name=\"action\" value=\"finish\">خلصت</button></div>")
     empty = ("الدفعة بتتجاب دلوقتي…" if batch and not batch.get("fetched_at")
              else "لا موديلات في الدفعة دي في القسم ده.")
+    segment = models[offset:offset + limit]
     more = ""
-    if len(models) > limit:
-        more = (f"<a class=\"btn secondary more-models\" "
-                f"href=\"/?folder={quote(folder)}&limit={limit + 80}\">"
-                f"اعرض المزيد ({len(models) - limit} باقي)</a>")
+    if offset + len(segment) < len(models):
+        more = (f"<a class=\"btn secondary more-models\" data-more=\"1\" "
+                f"href=\"/?folder={quote(folder)}&offset={offset + limit}\">"
+                f"اعرض المزيد ({len(models) - offset - len(segment)} باقي)</a>")
+    grid = models_grid(segment, site_prices, csrf, back,
+                       empty_text=empty if offset == 0 else None) + more
+    if fragment:
+        return grid
     return page("digest",
                 f"{progress_box(progress, csrf, back)}"
-                f"{_batch_label(batch, queue, next_at)}{sticky}"
-                + models_grid(models[:limit], site_prices, csrf, back,
-                              empty_text=empty) + more)
+                f"{_batch_label(batch, queue, next_at)}{sticky}" + grid)
 
 
 FOLDER_LABELS = {"احذية": "أحذية", "شنط": "شنط", "دهب": "دهب صيني"}
@@ -1099,7 +1151,8 @@ def _channel_sections(channels, marked_ids, input_name, updated_map):
 def render_preview(channels, selected, models_by_channel, site_prices,
                    csrf, progress, days=1, folder="احذية",
                    date_from="", date_to="", saved_ids=None,
-                   updated_map=None, display_ids=None, limit=80):
+                   updated_map=None, display_ids=None, limit=PAGE_SIZE,
+                   offset=0, fragment=False):
     """المعاينة: خانة القنوات العلوية للتحديث وجنبها حدّث ووقف،
     وأزرار الأقسام وفلترة. كارت فلترة فيه المدة وخانة قنوات بنفس
     شكل العلوية وأقسامها المضغوطة وجنبها زر عرض، فالمعروض هو
@@ -1148,40 +1201,50 @@ def render_preview(channels, selected, models_by_channel, site_prices,
         parts = str(value).split("-")
         return "-".join(reversed(parts)) if len(parts) == 3 else value
 
-    models_html = (f"<p class=\"pv-summary\">قسم "
-                   f"<b>{esc(FOLDER_LABELS[folder])}</b> — بيعرض "
-                   f"<b>{total}</b> موديل من {esc(fmt_date(date_from))} "
-                   f"إلى {esc(fmt_date(date_to))}</p>")
-    if generic:
+    models_html = ""
+    if offset == 0:
+        models_html = (f"<p class=\"pv-summary\">قسم "
+                       f"<b>{esc(FOLDER_LABELS[folder])}</b> — بيعرض "
+                       f"<b>{total}</b> موديل من {esc(fmt_date(date_from))} "
+                       f"إلى {esc(fmt_date(date_to))}</p>")
+    if generic and offset == 0:
         models_html += (
             f"<p class=\"update-note\">تحذير: {len(generic)} قناة جديدة "
             f"في فولدرات المتابعة بلا قواعد خاصة — بتتعامل بقواعد عامة "
             f"حذرة وكل موديلاتها مراجعة لحد ما تضيف قواعدها من "
             f"«أضف قاعدة» على أي موديل منها.</p>")
-    if not selected:
+    if not selected and offset == 0:
         models_html += ("<p class=\"meta\">افتح فلترة وعلّم على قناة "
                         "أو أكثر ودوس عرض.</p>")
-    remaining = limit
+    # دفعة واحدة بس من كل القنوات المحددة بالترتيب، واللي بعدها
+    # تتجاب مع التمرير — لا مئات الكروت مرة واحدة.
+    index = 0
     shown = 0
     for channel in selected:
         models = models_by_channel.get(channel.id, [])
-        take = models[:max(0, remaining)]
-        shown += len(take)
-        remaining -= len(take)
-        models_html += (f"<h2>{esc(channel.name)}</h2>"
-                        + models_grid(take, site_prices, csrf, back,
-                                      show_prices=False,
-                                      form_id=f'models-form-{channel.id}',
-                                      empty_text="لا موديلات في المدة دي."))
-        if remaining <= 0:
+        start = max(0, offset - index)
+        take = models[start:start + max(0, limit - shown)] \
+            if index + len(models) > offset and shown < limit else []
+        index += len(models)
+        if take or (offset == 0 and not models):
+            shown += len(take)
+            models_html += (f"<h2>{esc(channel.name)}</h2>"
+                            + models_grid(
+                                take, site_prices, csrf, back,
+                                show_prices=False,
+                                form_id=f'models-form-{channel.id}-{offset}',
+                                empty_text="لا موديلات في المدة دي."))
+        if shown >= limit:
             break
-    if total > shown:
-        more_params = params + [("limit", str(limit + 80))]
+    if offset + shown < total:
+        more_params = params + [("offset", str(offset + shown))]
         more_url = "/preview?" + "&".join(
             f"{k}={quote(str(v))}" for k, v in more_params)
         models_html += (f"<a class=\"btn secondary more-models\" "
-                        f"href=\"{esc(more_url)}\">اعرض المزيد "
-                        f"({total - shown} باقي)</a>")
+                        f"data-more=\"1\" href=\"{esc(more_url)}\">"
+                        f"اعرض المزيد ({total - offset - shown} باقي)</a>")
+    if fragment:
+        return models_html
     body = (
         f"<form id=\"preview-filter\" method=\"get\" action=\"/preview\">"
         f"<input type=\"hidden\" name=\"applied\" value=\"1\">"
@@ -1194,7 +1257,7 @@ def render_preview(channels, selected, models_by_channel, site_prices,
         f"<button type=\"button\" class=\"pv-btn pv-channels-btn\" "
         f"id=\"pv-channels-btn\" aria-expanded=\"false\">"
         f"<span>القنوات</span><span class=\"count\" id=\"pv-channels-count\">"
-        f"{f'محدد {len(saved_ids)} قناة' if saved_ids else 'مفيش قناة محددة'}"
+        f"{f'محدد {len(saved_ids)} قناة' if saved_ids else ''}"
         f"</span><span class=\"chev\">▼</span></button>"
         f"<button type=\"submit\" class=\"pv-btn pv-btn-update\" "
         f"id=\"pv-update-btn\" formmethod=\"post\" formaction=\"/refresh\" "
@@ -1233,7 +1296,7 @@ def render_preview(channels, selected, models_by_channel, site_prices,
         f"id=\"pv-filter-channels-btn\" aria-expanded=\"false\">"
         f"<span>القنوات</span>"
         f"<span class=\"count\" id=\"pv-filter-channels-count\">"
-        f"{f'محدد {len(display_ids)} قناة' if display_ids else 'مفيش قناة محددة'}"
+        f"{f'محدد {len(display_ids)} قناة' if display_ids else ''}"
         f"</span><span class=\"chev\">▼</span></button>"
         f"<button type=\"button\" class=\"pv-btn pv-show-btn\" "
         f"id=\"pv-show-btn\">عرض</button></div>"
