@@ -62,6 +62,13 @@ def last_updated_at():
     return max(times) if times else None
 
 
+def channel_updated_at():
+    """آخر تحديث كل قناة في المعاينة لوحده، يظهر جنب اسمها."""
+    return {int(cid): e.get("updated_at")
+            for cid, e in CACHE.read().items()
+            if str(cid).isdigit() and e.get("updated_at")}
+
+
 class RefreshJob:
     """تحديث في الخلفية بتقدم وزر وقف، لوجهة واحدة لا تختلط بغيرها:
     معاينة بعدد أيام إلى كاش المعاينة، أو دفعة digest بنطاقها الزمني

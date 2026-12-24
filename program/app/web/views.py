@@ -114,28 +114,63 @@ button.selected-btn{background:#f97316;color:#fff}
 .rev-side{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:118px}
 button.delete-model{background:#d92d20;width:100%}
 .rev-side summary{text-align:center}
-.picker-row{display:flex;gap:8px;align-items:flex-start;margin:8px 0}
-.picker{flex:1;background:#fff;border:1px solid #d8d0bc;border-radius:12px;padding:8px 10px;margin:0}
-.picker>summary{font-size:15px;padding:4px 0}
-.picker details{border-top:1px solid #efe9da;padding:4px 0;margin:0}
-.picker details summary{font-size:14px;padding:5px 0}
-.chan-row{display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:14px;font-weight:600}
-.chan-row input{width:auto;margin:0}
-.days-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0}
-.days-row .days-field{flex:0 0 130px}.days-row label{margin:0 0 4px}
-.filter-card{background:#fff;border:1px solid #d8d0bc;border-radius:12px;padding:2px 10px;margin:4px 0}
-.filter-card>summary{font-size:13px;padding:3px 0;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.folder-tabs{display:flex;gap:6px;margin:6px 0}
-.folder-tabs label{flex:1;margin:0}
-.folder-tabs input{display:none}
-.folder-tabs span{display:block;text-align:center;background:#eef0e4;color:#2f5d3a;border-radius:10px;padding:7px 4px;font-weight:800;font-size:14px}
-.folder-tabs input:checked+span{background:#2f5d3a;color:#fff}
-.date-row{display:flex;gap:6px;align-items:flex-end;margin:6px 0}
-.date-row label{flex:1;margin:0;font-size:13px}
-.date-row input{padding:6px;font-size:14px}
-.quick-row,.filter-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-.quick-row button,.filter-actions button{flex:1;padding:7px 4px;font-size:13px}
-.chan-list{max-height:300px;overflow:auto;border-top:1px solid #efe9da;margin-top:4px}
+/* الجزء العلوي للمعاينة كما اعتُمد في آخر معاينة بالظبط */
+.pv-topbar{position:sticky;top:0;z-index:50;background:#f7f3e8;margin:-6px -8px 0;
+padding:8px 10px;border-bottom:1px solid #e3ddcb}
+.pv-row{display:flex;gap:6px}.pv-row+.pv-row{margin-top:6px}
+.pv-btn{height:38px;min-height:38px;border-radius:10px;border:1px solid transparent;
+padding:0 12px;font-size:14px;font-weight:700;display:inline-flex;align-items:center;
+justify-content:center;gap:6px;white-space:nowrap;background:#2f5d3a;color:#fff}
+.pv-btn:active{transform:translateY(1px)}
+.pv-channels-btn{flex:1;background:#fffdf7;border-color:#cfdcbd;color:#2f5d3a;
+justify-content:space-between}
+.pv-channels-btn .count{font-size:12px;font-weight:600;color:#7a8272}
+.pv-channels-btn .chev{font-size:11px;color:#7a8272;transition:transform .2s}
+.pv-channels-btn.open .chev{transform:rotate(180deg)}
+.pv-btn-update{background:#2f5d3a;color:#fff;min-width:74px}
+.pv-btn-update:disabled{opacity:.55;cursor:default}
+.pv-btn-stop{background:#fffdf7;border-color:#e0b3a9;color:#b3402e;font-size:12.5px;padding:0 10px}
+.pv-btn-stop:disabled{opacity:.45;cursor:default}
+.pv-btn-section{flex:1;background:#e6edda;color:#2f5d3a;border-color:#cfdcbd}
+.pv-btn-section.active{background:#2f5d3a;color:#fff;border-color:#2f5d3a}
+.pv-btn-filter{background:#e67e22;color:#fff;min-width:78px}
+.pv-btn-filter.open{background:#c96a12}
+.pv-progress{height:3px;background:#e6edda;border-radius:2px;margin-top:7px;overflow:hidden;display:none}
+.pv-progress.on{display:block}
+.pv-progress i{display:block;height:100%;width:0;background:#2f5d3a;transition:width .3s}
+.pv-status{display:none;margin-top:5px;font-size:12px;color:#7a8272}
+.pv-status.on{display:block}.pv-status b{color:#2f5d3a}
+.pv-status .warn{color:#b3402e;font-weight:700}
+.pv-panel{display:none;margin-top:6px;background:#fffdf7;border:1px solid #e3ddcb;
+border-radius:12px;overflow:hidden}
+.pv-panel.open{display:block}
+.pv-channels-panel{max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
+.pv-sec-head{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;
+background:#e6edda;border-top:1px solid #cfdcbd;font-weight:800;font-size:14px;
+color:#2f5d3a;user-select:none}
+.pv-sec-head:first-child{border-top:none}
+.pv-sec-toggle{flex:1;display:flex;align-items:center;gap:8px;min-height:40px;padding:0;
+background:none;border:none;font:inherit;font-weight:800;color:#2f5d3a;text-align:right}
+.pv-sec-head .sec-name{flex:1}
+.pv-sec-head .sec-count{font-size:11.5px;font-weight:600;color:#7a8272}
+.pv-sec-head .chev{font-size:11px;color:#7a8272;transition:transform .2s}
+.pv-sec-head.expanded .chev{transform:rotate(180deg)}
+.pv-sec-body{display:none}.pv-sec-body.expanded{display:block}
+.pv-ch-row{display:flex;align-items:center;gap:8px;min-height:36px;padding:2px 10px;
+border-top:1px solid #f0ebdb;cursor:pointer;font-size:13.5px;font-weight:400;margin:0}
+.pv-ch-row:active{background:#faf6ea}
+.pv-ch-row .ch-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-ch-row .ch-age{flex:none;width:82px;text-align:left;font-size:11.5px;color:#7a8272;white-space:nowrap}
+.pv-ch-row .ch-age.stale{color:#c96a12;font-weight:700}
+.pv-ch-row .ch-age.fresh{color:#2f5d3a;font-weight:800}
+.pv-topbar input[type=checkbox]{width:19px;height:19px;flex:none;accent-color:#2f5d3a;margin:0;cursor:pointer}
+.pv-filter-panel{padding:10px}
+.pv-filter-grid{display:flex;gap:8px}
+.pv-filter-grid label{flex:1;font-size:12.5px;font-weight:700;color:#7a8272;margin:0}
+.pv-filter-grid input[type=date]{width:100%;height:38px;margin-top:4px;padding:0 8px;
+font:inherit;font-size:13.5px;border:1px solid #cfdcbd;border-radius:10px;background:#fff;color:#24301f}
+.pv-summary{font-size:12.5px;color:#7a8272;margin:8px 2px}
+.pv-summary b{color:#2f5d3a}
 .last-update{font-size:12px;color:#7a7568;margin:4px 0}
 details.card-details{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:10px 12px;margin:10px 0}
 details.card-details>summary{font-size:16px}
@@ -208,7 +243,7 @@ function restoreInputs(cap){
   });
 }
 async function swapMain(url){
-  const y=window.scrollY, cap=captureInputs();
+  const y=window.scrollY, cap=captureInputs(), panels=pvCapturePanels();
   const r=await fetch(url,{headers:{'X-Ajax':'1'}});
   const text=await r.text();
   const doc=new DOMParser().parseFromString(text,'text/html');
@@ -217,7 +252,7 @@ async function swapMain(url){
   document.querySelector('main').innerHTML=fresh.innerHTML;
   const hp=doc.querySelector('header p');
   if(hp) document.querySelector('header p').textContent=hp.textContent;
-  restoreInputs(cap); window.scrollTo(0,y);
+  restoreInputs(cap); pvRestorePanels(panels); window.scrollTo(0,y);
   pollProgress(); pollReview(); pollUpload();
 }
 function formDataWith(form, submitter){
@@ -245,7 +280,7 @@ document.addEventListener('submit', async (e)=>{
   // فالوجهة والطريقة من الخاصيات المكتوبة في الصفحة مباشرة.
   const action=new URL(written||form.getAttribute('action')||location.pathname,
                        location.href).href;
-  const method=(form.getAttribute('method')||'get').toLowerCase();
+  const method=((submitter&&submitter.getAttribute('formmethod'))||form.getAttribute('method')||'get').toLowerCase();
   try{
     if(method==='get'){
       const fd=formDataWith(form,submitter);
@@ -354,9 +389,135 @@ function relTime(epoch){
   else ago='من '+Math.round(diff/86400)+' يوم';
   return 'آخر تحديث '+ago+' ('+when+')';
 }
+
+function pvSyncCounts(){
+  const form=document.getElementById('preview-filter'); if(!form) return;
+  let total=0;
+  form.querySelectorAll('.pv-sec-head').forEach(head=>{
+    const body=head.nextElementSibling;
+    const boxes=[...body.querySelectorAll('input[name=channel]')];
+    const n=boxes.filter(c=>c.checked).length; total+=n;
+    const secBox=head.querySelector('input[type=checkbox]');
+    secBox.checked=n===boxes.length&&n>0;
+    secBox.indeterminate=n>0&&n<boxes.length;
+    head.querySelector('.sec-count').textContent=
+      boxes.length+' قناة'+(n?' • محدد '+n:'');
+  });
+  document.getElementById('pv-channels-count').textContent=
+    total?'محدد '+total+' قناة':'مفيش قناة محددة';
+}
+let pvApplyTimer=null;
+async function pvApply(){
+  const form=document.getElementById('preview-filter'); if(!form) return;
+  const fd=new FormData(form);
+  fd.delete('token'); fd.delete('back');
+  const url='/preview?'+new URLSearchParams(fd).toString();
+  const r=await fetch(url,{headers:{'X-Ajax':'1'}});
+  const doc=new DOMParser().parseFromString(await r.text(),'text/html');
+  const fresh=doc.getElementById('preview-models');
+  const cur=document.getElementById('preview-models');
+  if(fresh&&cur) cur.innerHTML=fresh.innerHTML;
+  const back=form.querySelector('input[name=back]');
+  if(back) back.value=url;
+  history.pushState(null,'',url);
+}
+function pvApplySoon(){ clearTimeout(pvApplyTimer);
+  pvApplyTimer=setTimeout(()=>pvApply().catch(()=>{}),250); }
+document.addEventListener('click',(e)=>{
+  const chBtn=e.target.closest('#pv-channels-btn');
+  const fBtn=e.target.closest('#pv-filter-btn');
+  const secBtn=e.target.closest('.pv-btn-section');
+  const toggle=e.target.closest('.pv-sec-toggle');
+  if(chBtn){
+    const panel=document.getElementById('pv-channels-panel');
+    const open=panel.classList.toggle('open');
+    chBtn.classList.toggle('open',open);
+    chBtn.setAttribute('aria-expanded',open);
+    if(open){ document.getElementById('pv-filter-panel').classList.remove('open');
+      document.getElementById('pv-filter-btn').classList.remove('open'); }
+  }
+  if(fBtn){
+    const panel=document.getElementById('pv-filter-panel');
+    const open=panel.classList.toggle('open');
+    fBtn.classList.toggle('open',open);
+    fBtn.setAttribute('aria-expanded',open);
+    if(open){ document.getElementById('pv-channels-panel').classList.remove('open');
+      document.getElementById('pv-channels-btn').classList.remove('open'); }
+  }
+  if(toggle){
+    const head=toggle.closest('.pv-sec-head');
+    const body=head.nextElementSibling;
+    const open=body.classList.toggle('expanded');
+    head.classList.toggle('expanded',open);
+    toggle.setAttribute('aria-expanded',open);
+  }
+  if(secBtn){
+    e.preventDefault();
+    document.querySelectorAll('.pv-btn-section')
+      .forEach(b=>b.classList.toggle('active',b===secBtn));
+    const form=document.getElementById('preview-filter');
+    form.querySelector('input[name=folder]').value=secBtn.value;
+    pvApply().then(()=>window.scrollTo({top:0,behavior:'smooth'}))
+      .catch(()=>{ location.href='/preview?applied=1&folder='
+        +encodeURIComponent(secBtn.value); });
+  }
+});
+document.addEventListener('change',(e)=>{
+  const form=document.getElementById('preview-filter'); if(!form) return;
+  if(e.target.matches('.pv-sec-check')){
+    const body=e.target.closest('.pv-sec-head').nextElementSibling;
+    body.querySelectorAll('input[name=channel]')
+      .forEach(c=>c.checked=e.target.checked);
+    pvSyncCounts(); pvApplySoon(); return;
+  }
+  if(e.target.matches('#preview-filter input[name=channel]')){
+    pvSyncCounts(); pvApplySoon(); return;
+  }
+  if(e.target.matches('#pv-date-from,#pv-date-to')) pvApplySoon();
+});
+document.addEventListener('submit',(e)=>{
+  // حدّث بلا قناة محددة: تنبيه وفتح خانة القنوات، بلا طلب تحديث
+  const submitter=e.submitter||lastSubmitter;
+  if(submitter&&submitter.id==='pv-update-btn'){
+    const n=document.querySelectorAll(
+      '#preview-filter input[name=channel]:checked').length;
+    if(!n){
+      e.preventDefault(); e.stopImmediatePropagation();
+      const st=document.getElementById('pv-status');
+      st.innerHTML='<span class="warn">علّم على قناة واحدة على الأقل من خانة القنوات الأول.</span>';
+      st.classList.add('on');
+      const panel=document.getElementById('pv-channels-panel');
+      if(!panel.classList.contains('open'))
+        document.getElementById('pv-channels-btn').click();
+    }
+  }
+},true);
+function pvCapturePanels(){
+  const open=[...document.querySelectorAll('.pv-panel.open')].map(x=>x.id);
+  const expanded=[...document.querySelectorAll('.pv-sec-body.expanded')]
+    .map(x=>x.dataset.folder);
+  return {open,expanded};
+}
+function pvRestorePanels(state){
+  if(!state) return;
+  state.open.forEach(id=>{
+    const panel=document.getElementById(id); if(panel) panel.classList.add('open');
+    const btn=document.getElementById(id==='pv-channels-panel'
+      ?'pv-channels-btn':'pv-filter-btn');
+    if(btn){ btn.classList.add('open'); btn.setAttribute('aria-expanded','true'); }
+  });
+  state.expanded.forEach(folder=>{
+    const body=document.querySelector(
+      '.pv-sec-body[data-folder="'+folder+'"]');
+    if(body){ body.classList.add('expanded');
+      body.previousElementSibling.classList.add('expanded'); }
+  });
+  pvSyncCounts();
+}
 let progressTimer=null, sawRunning=false;
 async function pollProgress(){
   const box=document.getElementById('progress'); if(!box) return;
+  if(document.querySelector('.pv-topbar')) return pvPollProgress(box);
   clearTimeout(progressTimer);
   try{
     const r=await fetch('/api/progress'); const p=await r.json();
@@ -391,6 +552,47 @@ async function pollProgress(){
       toast(p.state==='done'?'انتهى التحديث':'وقف التحديث');
       if(!document.querySelector('details[open]'))
         await swapMain(location.pathname+location.search);
+    }
+  }catch(e){ progressTimer=setTimeout(pollProgress,2000); }
+}
+
+async function pvPollProgress(box){
+  clearTimeout(progressTimer);
+  const bar=document.getElementById('pv-progress');
+  const fill=document.getElementById('pv-progress-bar');
+  const status=document.getElementById('pv-status');
+  const updateBtn=document.getElementById('pv-update-btn');
+  const stopBtn=document.getElementById('pv-stop-btn');
+  try{
+    const r=await fetch('/api/progress'); const p=await r.json();
+    const running=p.state==='running';
+    if(running){
+      sawRunning=true;
+      updateBtn.disabled=true; updateBtn.textContent='بيحدّث…';
+      stopBtn.disabled=false;
+      bar.classList.add('on');
+      fill.style.width=(p.total?Math.round(p.done*100/p.total):0)+'%';
+      status.innerHTML='بيحدّث <b>'+(p.current||'')+'</b> — '
+        +(p.done+1> p.total?p.total:p.done+1)+' من '+p.total
+        +(p.errors&&p.errors.length?' — أخطاء: '+p.errors.length:'');
+      status.classList.add('on');
+      progressTimer=setTimeout(pollProgress,800);
+    } else if(sawRunning&&(p.state==='done'||p.state==='stopped')){
+      sawRunning=false;
+      try{ await fetch('/api/progress-ack',{method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded','X-Ajax':'1'},
+        body:new URLSearchParams({token:box.dataset.csrf||''})}); }catch(e){}
+      const done=p.done,total=p.total,stopped=p.state==='stopped';
+      await swapMain(location.pathname+location.search);
+      const st=document.getElementById('pv-status');
+      if(st){
+        st.innerHTML=stopped
+          ?'<span class="warn">اتوقف التحديث.</span> اتحدّث <b>'+done
+            +'</b> من '+total+' قناة، والباقي فضل بوقته القديم زي ما هو باين جنب كل قناة.'
+          :'خلص التحديث: <b>'+done+'</b> قناة بقى آخر تحديث ليها «الآن».';
+        st.classList.add('on');
+      }
+      toast(stopped?'وقف التحديث':'انتهى التحديث');
     }
   }catch(e){ progressTimer=setTimeout(pollProgress,2000); }
 }
@@ -436,7 +638,7 @@ async function pollUpload(){
   }catch(e){ uploadTimer=setTimeout(pollUpload,3000); }
 }
 document.addEventListener('DOMContentLoaded',()=>{
-  pollProgress(); pollReview(); pollUpload();
+  pvSyncCounts(); pollProgress(); pollReview(); pollUpload();
 });
 """
 
@@ -713,99 +915,149 @@ def render_digest(models, folder, site_prices, csrf, progress,
 FOLDER_LABELS = {"احذية": "أحذية", "شنط": "شنط", "دهب": "دهب صيني"}
 
 
+def _age_text(epoch):
+    """آخر تحديث قناة بكلمة مختصرة جنبها على الشمال، زي المعاينة."""
+    import time as _time
+    if not epoch:
+        return "ما اتحدّثتش", " stale"
+    minutes = max(0, int(_time.time()) - int(epoch)) // 60
+    if minutes < 2:
+        return "الآن", " fresh"
+    if minutes < 60:
+        return f"منذ {minutes} دقيقة", ""
+    hours = round(minutes / 60)
+    if hours < 24:
+        text = ("منذ ساعة" if hours == 1 else
+                "منذ ساعتين" if hours == 2 else f"منذ {hours} ساعات")
+        return text, ""
+    days = round(minutes / 1440)
+    text = ("منذ يوم" if days == 1 else
+            "منذ يومين" if days == 2 else f"منذ {days} أيام")
+    return text, " stale"
+
+
 def render_preview(channels, selected, models_by_channel, site_prices,
                    csrf, progress, days=1, folder="احذية",
-                   date_from="", date_to="", saved_ids=None):
-    """المعاينة بفلتر عرض مضغوط يفتح بالضغط: قسم أحذية/شنط/دهب
-    صيني يجيب قسمه بس، مدة من تاريخ إلى تاريخ، وقناة أو عدة
-    قنوات. التحديث للمختارة أو القسم كله أو الكل، والموديلات
-    بالتوالي قناة قناة. الفلتر محفوظ فلا يختفي لو خرج ورجع."""
+                   date_from="", date_to="", saved_ids=None,
+                   updated_map=None):
+    """المعاينة بجزئها العلوي المعتمد بالظبط: خانة القنوات وجنبها
+    حدّث ووقف التحديث، وتحتهم أزرار الأقسام الخضراء وفلترة
+    البرتقالية بخانتي تاريخ بس. خانة القنوات فيها كل قسم مضغوط
+    في عنوان وجنبه مربع يعلّم على قنواته كلها، وكل قناة خانة
+    قصيرة تحت اللي قبلها وجنبها على الشمال آخر تحديث ليها.
+    كروت الموديلات تحت زي ما هي، والفلتر محفوظ لو خرج ورجع."""
     if folder not in FOLDERS:
         folder = FOLDERS[0]
     selected_ids = [c.id for c in selected]
     saved_ids = list(saved_ids if saved_ids is not None else selected_ids)
+    updated_map = updated_map or {}
     params = [("applied", "1"), ("folder", folder),
               ("from", date_from), ("to", date_to)]
     params += [("channel", str(i)) for i in saved_ids]
     back = "/preview?" + "&".join(f"{k}={quote(str(v))}" for k, v in params)
+    running = progress.get("state") == "running"
+    pct = round(progress["done"] * 100 / progress["total"]) \
+        if progress.get("total") else 0
+    status = ""
+    if running:
+        status = (f"بيحدّث <b>{esc(progress.get('current') or '')}</b> — "
+                  f"{min(progress.get('done', 0) + 1, progress.get('total', 0))} "
+                  f"من {progress.get('total', 0)}")
+    sections_html = ""
+    for f in FOLDERS:
+        chans = sorted((c for c in channels.values() if c.folder == f),
+                       key=lambda c: c.name)
+        marked = sum(1 for c in chans if c.id in saved_ids)
+        rows = ""
+        for c in chans:
+            age, age_cls = _age_text(updated_map.get(c.id)
+                                     or updated_map.get(str(c.id)))
+            rows += (f"<label class=\"pv-ch-row\">"
+                     f"<input type=\"checkbox\" name=\"channel\" "
+                     f"value=\"{c.id}\" "
+                     f"{'checked' if c.id in saved_ids else ''}>"
+                     f"<span class=\"ch-name\">{esc(c.name)}</span>"
+                     f"<span class=\"ch-age{age_cls}\">{esc(age)}</span>"
+                     f"</label>")
+        sections_html += (
+            f"<div class=\"pv-sec-head\">"
+            f"<input type=\"checkbox\" class=\"pv-sec-check\" "
+            f"aria-label=\"تحديد كل قنوات {esc(FOLDER_LABELS[f])}\" "
+            f"{'checked' if chans and marked == len(chans) else ''}>"
+            f"<button type=\"button\" class=\"pv-sec-toggle\" "
+            f"aria-expanded=\"false\" "
+            f"aria-label=\"قنوات قسم {esc(FOLDER_LABELS[f])}\">"
+            f"<span class=\"sec-name\">{esc(FOLDER_LABELS[f])}</span>"
+            f"<span class=\"sec-count\">{len(chans)} قناة"
+            f"{f' • محدد {marked}' if marked else ''}</span>"
+            f"<span class=\"chev\">▼</span></button></div>"
+            f"<div class=\"pv-sec-body\" data-folder=\"{esc(f)}\">{rows}</div>")
     tabs = "".join(
-        f"<label><input type=\"radio\" name=\"folder\" value=\"{esc(f)}\" "
-        f"{'checked' if f == folder else ''} onchange=\"this.form.submit()\">"
-        f"<span>{esc(FOLDER_LABELS[f])}</span></label>" for f in FOLDERS)
-    chans = sorted((c for c in channels.values() if c.folder == folder),
-                   key=lambda c: c.name)
-    rows = "".join(
-        f"<label class=\"chan-row\"><input type=\"checkbox\" name=\"channel\" "
-        f"value=\"{c.id}\" {'checked' if c.id in saved_ids else ''}>"
-        f"{esc(c.name)}</label>" for c in chans)
-    # قنوات أقسام تانية مختارة قبل كده تفضل محفوظة ولو مش ظاهرة هنا
-    hidden_saved = "".join(
-        f"<input type=\"hidden\" name=\"channel\" value=\"{i}\">"
-        for i in saved_ids
-        if i in channels and channels[i].folder != folder)
+        f"<button type=\"submit\" name=\"folder_btn\" value=\"{esc(f)}\" "
+        f"class=\"pv-btn pv-btn-section{' active' if f == folder else ''}\">"
+        f"{esc(FOLDER_LABELS[f])}</button>" for f in FOLDERS)
     total = sum(len(models_by_channel.get(c.id, [])) for c in selected)
-    summary = (f"فلتر العرض — {FOLDER_LABELS[folder]} • "
-               f"من {date_from} إلى {date_to} • "
-               f"{len(selected_ids)} قناة • {total} موديل")
-    quick = "".join(
-        f"<button class=\"secondary\" type=\"button\" "
-        f"onclick=\"setRange({n})\">{label}</button>"
-        for n, label in ((0, "اليوم"), (1, "يومين"), (6, "أسبوع"),
-                         (29, "شهر")))
-    body = (f"<h2>المعاينة</h2>{progress_box(progress, csrf, back)}"
-            f"<form id=\"preview-filter\" method=\"get\" action=\"/preview\">"
-            f"<input type=\"hidden\" name=\"applied\" value=\"1\">{hidden_saved}"
-            f"<details class=\"filter-card\"><summary>{esc(summary)}</summary>"
-            f"<div class=\"folder-tabs\">{tabs}</div>"
-            f"<div class=\"date-row\">"
-            f"<label>من تاريخ<input type=\"date\" id=\"date-from\" "
-            f"name=\"from\" value=\"{esc(date_from)}\" required></label>"
-            f"<label>إلى تاريخ<input type=\"date\" id=\"date-to\" "
-            f"name=\"to\" value=\"{esc(date_to)}\" required></label></div>"
-            f"<div class=\"quick-row\">{quick}</div>"
-            f"<div class=\"filter-actions\">"
-            f"<button class=\"secondary\" type=\"button\" "
-            f"onclick=\"markSection()\">علّم على قنوات القسم كله</button>"
-            f"<button type=\"submit\">اعرض</button></div>"
-            f"<div class=\"chan-list\">{rows}</div>"
-            f"</details></form>"
-            "<script>"
-            "function iso(d){return d.toISOString().slice(0,10)}"
-            "function setRange(n){const t=new Date();const f=new Date();"
-            "f.setDate(t.getDate()-n);"
-            "document.getElementById('date-from').value=iso(f);"
-            "document.getElementById('date-to').value=iso(t)}"
-            "function markSection(){document.querySelectorAll("
-            "'#preview-filter .chan-row input').forEach(c=>c.checked=true)}"
-            "</script>")
-    hidden = "".join(f"<input type=\"hidden\" name=\"channels\" value=\"{i}\">"
-                     for i in selected_ids)
-    update_btn = (f"<button type=\"submit\" name=\"scope\" value=\"selected\">"
-                  f"{'حدّث القناة' if len(selected_ids) <= 1 else 'حدّث القنوات المختارة'}"
-                  f"</button>" if selected_ids else "")
-    body += (f"<form method=\"post\" action=\"/refresh\">"
-             f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
-             f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">{hidden}"
-             f"<input type=\"hidden\" name=\"folder\" value=\"{esc(folder)}\">"
-             f"<input type=\"hidden\" name=\"from\" value=\"{esc(date_from)}\">"
-             f"<input type=\"hidden\" name=\"to\" value=\"{esc(date_to)}\">"
-             f"<div class=\"filter-actions\">{update_btn}"
-             f"<button class=\"secondary\" type=\"submit\" name=\"scope\" "
-             f"value=\"folder\">حدّث القسم ده</button>"
-             f"<button class=\"secondary\" type=\"submit\" name=\"scope\" "
-             f"value=\"all\">حدّث الكل</button></div>"
-             f"<p class=\"meta\">عدد أيام التحديث: {esc(days)} "
-             f"(من المدة المختارة)</p></form>")
+
+    def fmt_date(value):
+        parts = str(value).split("-")
+        return "-".join(reversed(parts)) if len(parts) == 3 else value
+
+    models_html = (f"<p class=\"pv-summary\">قسم "
+                   f"<b>{esc(FOLDER_LABELS[folder])}</b> — بيعرض "
+                   f"<b>{total}</b> موديل من {esc(fmt_date(date_from))} "
+                   f"إلى {esc(fmt_date(date_to))}</p>")
     if not selected:
-        body += ("<p class=\"meta\">افتح فلتر العرض وعلّم على قناة "
-                 "أو أكثر ودوس اعرض.</p>")
+        models_html += ("<p class=\"meta\">افتح خانة القنوات وعلّم على "
+                        "قناة أو أكثر.</p>")
     for channel in selected:
-        body += (f"<h2>{esc(channel.name)}</h2>"
-                 + models_grid(models_by_channel.get(channel.id, []),
-                               site_prices, csrf, back, show_prices=False,
-                               form_id=f'models-form-{channel.id}',
-                               empty_text="لا موديلات في المدة دي."))
+        models_html += (f"<h2>{esc(channel.name)}</h2>"
+                        + models_grid(models_by_channel.get(channel.id, []),
+                                      site_prices, csrf, back,
+                                      show_prices=False,
+                                      form_id=f'models-form-{channel.id}',
+                                      empty_text="لا موديلات في المدة دي."))
+    body = (
+        f"<form id=\"preview-filter\" method=\"get\" action=\"/preview\">"
+        f"<input type=\"hidden\" name=\"applied\" value=\"1\">"
+        f"<input type=\"hidden\" name=\"folder\" value=\"{esc(folder)}\">"
+        f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">"
+        f"<input type=\"hidden\" name=\"back\" value=\"{esc(back)}\">"
+        f"<div class=\"pv-topbar\">"
+        f"<div id=\"progress\" data-csrf=\"{esc(csrf)}\"></div>"
+        f"<div class=\"pv-row\">"
+        f"<button type=\"button\" class=\"pv-btn pv-channels-btn\" "
+        f"id=\"pv-channels-btn\" aria-expanded=\"false\">"
+        f"<span>القنوات</span><span class=\"count\" id=\"pv-channels-count\">"
+        f"{f'محدد {len(saved_ids)} قناة' if saved_ids else 'مفيش قناة محددة'}"
+        f"</span><span class=\"chev\">▼</span></button>"
+        f"<button type=\"submit\" class=\"pv-btn pv-btn-update\" "
+        f"id=\"pv-update-btn\" formmethod=\"post\" formaction=\"/refresh\" "
+        f"{'disabled' if running else ''}>"
+        f"{'بيحدّث…' if running else 'حدّث'}</button>"
+        f"<button type=\"submit\" class=\"pv-btn pv-btn-stop\" "
+        f"id=\"pv-stop-btn\" formmethod=\"post\" "
+        f"formaction=\"/refresh-stop\" "
+        f"{'' if running else 'disabled'}>وقف التحديث</button></div>"
+        f"<div class=\"pv-row\">{tabs}"
+        f"<button type=\"button\" class=\"pv-btn pv-btn-filter\" "
+        f"id=\"pv-filter-btn\" aria-expanded=\"false\">فلترة</button></div>"
+        f"<div class=\"pv-progress{' on' if running else ''}\" "
+        f"id=\"pv-progress\"><i id=\"pv-progress-bar\" "
+        f"style=\"width:{pct}%\"></i></div>"
+        f"<div class=\"pv-status{' on' if running else ''}\" "
+        f"id=\"pv-status\">{status}</div>"
+        f"<div class=\"pv-panel pv-channels-panel\" "
+        f"id=\"pv-channels-panel\">{sections_html}</div>"
+        f"<div class=\"pv-panel pv-filter-panel\" id=\"pv-filter-panel\">"
+        f"<div class=\"pv-filter-grid\">"
+        f"<label>من تاريخ<input type=\"date\" id=\"pv-date-from\" "
+        f"name=\"from\" value=\"{esc(date_from)}\" required></label>"
+        f"<label>إلى تاريخ<input type=\"date\" id=\"pv-date-to\" "
+        f"name=\"to\" value=\"{esc(date_to)}\" required></label>"
+        f"</div></div></div></form>"
+        f"<div id=\"preview-models\">{models_html}</div>")
     return page("المعاينة", body)
+
 
 def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=None):
     shapes = shapes or {}

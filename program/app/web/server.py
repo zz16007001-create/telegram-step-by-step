@@ -141,7 +141,7 @@ def make_handler(login_state, job=None,
                     ids = [int(v) for v in q.get("channel") or []
                            if v.isdigit() and int(v) in channels]
                     if "applied" in q or "folder" in q or ids:
-                        folder = (q.get("folder") or [saved.get("folder")
+                        folder = (q.get("folder_btn") or q.get("folder") or [saved.get("folder")
                                                        or "احذية"])[0]
                         if folder not in ("احذية", "شنط", "دهب"):
                             folder = "احذية"
@@ -199,7 +199,8 @@ def make_handler(login_state, job=None,
                         channels, selected, by_channel,
                         catalog.site_prices(), csrf, progress, days=days,
                         folder=folder, date_from=date_from,
-                        date_to=date_to, saved_ids=saved_ids))
+                        date_to=date_to, saved_ids=saved_ids,
+                        updated_map=catalog.channel_updated_at()))
                 if u.path == "/upload-status":
                     return self._send(views.render_upload_status(
                         selection.upload_items(), catalog.site_prices(),
@@ -315,7 +316,7 @@ def make_handler(login_state, job=None,
             back = _safe_back((form.get("back") or ["/"])[0])
             try:
                 if u.path == "/refresh":
-                    values = form.get("channels") or []
+                    values = form.get("channels") or form.get("channel") or []
                     _, channels = load_rules()
                     scope = (form.get("scope") or [""])[0]
                     folder = (form.get("folder") or [""])[0]
@@ -349,10 +350,10 @@ def make_handler(login_state, job=None,
                         marked = (ids if scope == "folder" else
                                   [int(v) for v in values if v.isdigit()])
                         merged = list(dict.fromkeys(
-                            [int(i) for i in kept
-                             if str(i).isdigit() and int(i) in channels
-                             and channels[int(i)].folder != folder]
-                            + marked))
+                            ([int(i) for i in kept
+                              if str(i).isdigit() and int(i) in channels
+                              and channels[int(i)].folder != folder]
+                             + marked) if scope == "folder" else marked))
                         catalog.save_preview_filter(
                             folder, form["from"][0],
                             (form.get("to") or [""])[0], merged)
