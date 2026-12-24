@@ -42,7 +42,7 @@ border-radius:10px;padding:8px 6px;font-size:13px;text-align:center;list-style:n
 .merge-menu .merge-box{display:flex;gap:6px;margin-top:6px}
 .merge-menu .merge-box input{flex:1}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden;display:flex;flex-direction:column;height:100%;content-visibility:auto;contain-intrinsic-size:auto 420px}
+.card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden;display:flex;flex-direction:column;height:100%}
 .photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#efe9da;display:block}
 .noimg{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;background:#efe9da;border-radius:10px;color:#7a7568}
 .count{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(43,43,38,.82);color:#fff;
@@ -75,7 +75,7 @@ border:1px solid #e3dccb;border-radius:10px;margin:6px 0}.chan label{margin:0;di
 .pick{display:flex;gap:4px;align-items:center;font-size:13px;font-weight:600;margin:0}.pick input{width:auto}
 .card-foot{position:relative;margin-top:4px}.card-foot details{margin-top:0}
 .card-foot .pick{position:absolute;left:0;top:1px}
-.ignore-row{display:flex;margin-top:6px}
+.ignore-row{display:flex;margin:6px 0}
 button.ignore-btn{margin-inline-start:auto;padding:4px 10px;font-size:12px;border-radius:8px}
 .card-controls{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin-top:auto;padding-top:6px}
 .card-controls .site-price{grid-column:1/-1}
@@ -992,7 +992,7 @@ def _card(model, site_price, back):
         f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div>"
         f"{select_btn}"
         f"<details class=\"merchant-details\"><summary>نص التاجر</summary>"
-        f"<pre>{esc(model.get('caption') or '')}</pre>{ignore}</details>"
+        f"{ignore}<pre>{esc(model.get('caption') or '')}</pre></details>"
         + (f"<div class=\"row\">{action}</div>" if action else "")
         + (f"<div class=\"card-foot\">{pick}</div>" if pick else "")
         + f"</div></div>")
