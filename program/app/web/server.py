@@ -15,7 +15,7 @@ from app.config import DATA, ORIGINALS, PORT
 from app.rules import user_rules
 from app.rules.engine import load_rules
 from app.ai import providers
-from app.services import catalog, selection, self_update, upload
+from app.services import catalog, claude_gate, selection, self_update, upload
 from app.web import views
 from app.web.cat_icons import ICONS as CAT_ICONS
 from app.web.auth import COOKIE, COOKIE_MAX_AGE, LoginState
@@ -265,7 +265,7 @@ def make_handler(login_state, job=None,
                     _, channels = load_rules()
                     return self._send(views.render_more(
                         catalog.settings(), user_rules.list_rules(), channels, csrf,
-                        ignored_texts=catalog.ignored_texts()))
+                        ignored_texts=catalog.ignored_texts(), gate=claude_gate.state()))
                 if u.path == "/add-rule":
                     _, channels = load_rules()
                     cid = int((q.get("channel") or ["0"])[0])
@@ -540,6 +540,38 @@ def make_handler(login_state, job=None,
                 if u.path == "/delete-rule":
                     user_rules.delete_rule((form.get("rule_id") or [""])[0])
                     return self._redirect("/more")
+                if u.path == "/claude-gate":
+                    action = (form.get("action") or [""])[0]
+                    password = (form.get("password") or [""])[0]
+                    confirm = (form.get("confirm") or [""])[0]
+                    msg, code = "", ""
+                    try:
+                        if action == "setup":
+                            code = claude_gate.setup(password, confirm)
+                            msg = "اتعملت كلمة السر. احفظ كود الاستعادة اللي تحت."
+                        elif action == "connect":
+                            claude_gate.connect(password)
+                            msg = "تم الاتصال بـ Muse."
+                        elif action == "disconnect":
+                            claude_gate.disconnect()
+                            msg = "اتقفل الاتصال بـ Muse."
+                        elif action == "forgot":
+                            code = claude_gate.reset_with_recovery(
+                                (form.get("recovery_code") or [""])[0],
+                                password, confirm)
+                            msg = ("اتعملت كلمة سر جديدة والاتصال مقفول. "
+                                   "احفظ كود الاستعادة الجديد اللي تحت.")
+                        else:
+                            raise ValueError("إجراء غير معروف")
+                    except ValueError as e:
+                        msg = str(e)
+                    _, channels = load_rules()
+                    return self._send(views.render_more(
+                        catalog.settings(), user_rules.list_rules(), channels,
+                        login_state.csrf_token(),
+                        ignored_texts=catalog.ignored_texts(),
+                        gate=claude_gate.state(), gate_msg=msg,
+                        recovery_code=code))
                 if u.path in ("/settings", "/ai-test"):
                     catalog.save_settings({
                         **({"refresh_days": form["refresh_days"][0]}
@@ -556,7 +588,7 @@ def make_handler(login_state, job=None,
                     return self._send(views.render_more(
                         catalog.settings(), user_rules.list_rules(), channels,
                         login_state.csrf_token(),
-                        ignored_texts=catalog.ignored_texts(),
+                        ignored_texts=catalog.ignored_texts(), gate=claude_gate.state(),
                         ai_msg=providers.test_connection(catalog.settings())))
                 if u.path in ("/update-check", "/update-apply"):
                     manifest, message = update_check()
@@ -575,7 +607,7 @@ def make_handler(login_state, job=None,
                     return self._send(views.render_more(
                         catalog.settings(), user_rules.list_rules(), channels,
                         login_state.csrf_token(), update_msg=message,
-                        ignored_texts=catalog.ignored_texts()))
+                        ignored_texts=catalog.ignored_texts(), gate=claude_gate.state()))
                 return self._error("صفحة غير موجودة", 404)
             except Exception as e:
                 return self._error(str(e), 400)

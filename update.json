@@ -1,5 +1,5 @@
 {
-  "version": "2.2.10",
+  "version": "2.2.11",
   "base_url": "https://raw.githubusercontent.com/zz16007001-create/telegram-step-by-step/main/program",
   "files": [
     {
@@ -59,6 +59,10 @@
       "sha256": "09fcb723a5899a0c7d9c5e8027d264972e70c65396e7e9491e8a2fda8277213d"
     },
     {
+      "path": "app/services/claude_gate.py",
+      "sha256": "8a44d373169d952da53d21cdcb9a8546d04a376c583ed3b36ed846598ecb0318"
+    },
+    {
       "path": "app/services/selection.py",
       "sha256": "225f3bcfe3e3cca17f264cc6f2ae9547679ed2269e0bfb0fda584c66ac036d63"
     },
@@ -96,11 +100,11 @@
     },
     {
       "path": "app/web/server.py",
-      "sha256": "468a2d8ddd15331dd1db49560c85a06d1625209433133edf2d7afd1b300a0f5e"
+      "sha256": "515094b378416a7bf7594ea55155dbdacd5217619dbb8805d6b2a3e2ca3e09f2"
     },
     {
       "path": "app/web/views.py",
-      "sha256": "7d0ec22d0489df405809f47618f4c8bd408be908db96c7bbc82e8a08b24681be"
+      "sha256": "11dfc3ac8355e730fb1c45bf07569b74812a4dfb84fa555b2e9ddbcc3dc0f5a6"
     },
     {
       "path": "termux/install.sh",
@@ -124,8 +128,8 @@
     },
     {
       "path": "VERSION",
-      "sha256": "a7f92c9455474f0316872e6c8736096e3b896df5adf1c2e5ac8a1a81b6baa642"
+      "sha256": "eb7620a00d80d302fac928f01a69cb4c918f699915724d853d7939dd4d1389e1"
     }
   ],
-  "signature": "4e3b80cbdf4c68c4de270013c6374e6116a8a708425b8deea1e5f3167f04bc1733a38203f559526f30ecab7f282d8fa4cf42b71c5a42fd699a070b02b1fe860b"
+  "signature": "ce990b8b5d1605d55eb4876477d4a114b07b28f763920d1bef5282138a1401b2cd17d02b9f807d0ac93dff3ca7bbf5db56a537a1338fb4b3410dde6a0164c70a"
 }

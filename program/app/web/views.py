@@ -1333,8 +1333,74 @@ def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=No
                 f"<a class=\"btn secondary\" href=\"{esc(back)}\">رجوع</a></div></form>")
 
 
+def _gate_section(gate, csrf, gate_msg="", recovery_code=""):
+    """الاتصال بم Muse: زر محمي بكلمة سر، يقفل ويفتح من البرنامج.
+
+    أول مرة يعمل كلمة سر ويظهر كود استعادة مرة واحدة؛ نسي كلمة
+    السر يدخل الكود ويعمل جديدة. الشغل اليدوي شغال دايمًا.
+    """
+    gate = gate or {}
+    msg = (f"<p class=\"meta\">{esc(gate_msg)}</p>" if gate_msg else "")
+    code_box = ""
+    if recovery_code:
+        code_box = (
+            f"<p class=\"bad\">كود الاستعادة: <b dir=\"ltr\">"
+            f"{esc(recovery_code)}</b><br>احفظه في مكان آمن بره الهاتف — "
+            f"بيظهر مرة واحدة بس، وبيه تعمل كلمة سر جديدة لو نسيتها.</p>")
+    hidden = (f"<input type=\"hidden\" name=\"token\" value=\"{esc(csrf)}\">")
+    if not gate.get("has_password"):
+        body = (
+            f"<p class=\"meta\">اعمل كلمة سر أول مرة، وبعدها الاتصال "
+            f"بـ Muse ما يتمش إلا بيها. الشغل اليدوي شغال دايمًا.</p>"
+            f"<form method=\"post\" action=\"/claude-gate\" data-noajax=\"1\">"
+            f"{hidden}<input type=\"hidden\" name=\"action\" value=\"setup\">"
+            f"<div class=\"settings-grid\">"
+            f"<div><label>كلمة سر جديدة</label>"
+            f"<input type=\"password\" name=\"password\" autocomplete=\"new-password\"></div>"
+            f"<div><label>تأكيد كلمة السر</label>"
+            f"<input type=\"password\" name=\"confirm\" autocomplete=\"new-password\"></div>"
+            f"</div><div class=\"row\"><button type=\"submit\">"
+            f"اعمل كلمة السر</button></div></form>")
+    elif gate.get("connected"):
+        body = (
+            f"<p class=\"meta\">الاتصال بـ Muse <b>مفتوح</b> — يقدر يكمل "
+            f"من المراجعة لحد الرفع. اقفله وقت ما تحب.</p>"
+            f"<form method=\"post\" action=\"/claude-gate\" data-noajax=\"1\">"
+            f"{hidden}<input type=\"hidden\" name=\"action\" value=\"disconnect\">"
+            f"<div class=\"row\"><button class=\"danger\" type=\"submit\">"
+            f"اقفل الاتصال بـ Muse</button></div></form>")
+    else:
+        body = (
+            f"<p class=\"meta\">الاتصال بـ Muse <b>مقفول</b>. دخّل كلمة "
+            f"السر عشان يتم الاتصال، والشغل اليدوي شغال زي ما هو.</p>"
+            f"<form method=\"post\" action=\"/claude-gate\" data-noajax=\"1\">"
+            f"{hidden}<input type=\"hidden\" name=\"action\" value=\"connect\">"
+            f"<div class=\"settings-grid\"><div><label>كلمة السر</label>"
+            f"<input type=\"password\" name=\"password\" "
+            f"autocomplete=\"current-password\"></div></div>"
+            f"<div class=\"row\"><button type=\"submit\">"
+            f"اتصل بـ Muse</button></div></form>"
+            f"<details class=\"card-details\"><summary>نسيت كلمة السر؟</summary>"
+            f"<p class=\"meta\">دخّل كود الاستعادة اللي ظهر لك أول مرة "
+            f"واعمل كلمة سر جديدة على طول، من غير إيميل.</p>"
+            f"<form method=\"post\" action=\"/claude-gate\" data-noajax=\"1\">"
+            f"{hidden}<input type=\"hidden\" name=\"action\" value=\"forgot\">"
+            f"<div class=\"settings-grid\">"
+            f"<div><label>كود الاستعادة</label>"
+            f"<input type=\"text\" name=\"recovery_code\" dir=\"ltr\" "
+            f"autocomplete=\"off\" placeholder=\"XXXX-XXXX-XXXX\"></div>"
+            f"<div><label>كلمة سر جديدة</label>"
+            f"<input type=\"password\" name=\"password\" autocomplete=\"new-password\"></div>"
+            f"<div><label>تأكيد كلمة السر</label>"
+            f"<input type=\"password\" name=\"confirm\" autocomplete=\"new-password\"></div>"
+            f"</div><div class=\"row\"><button type=\"submit\">"
+            f"اعمل كلمة سر جديدة</button></div></form></details>")
+    return f"<h2>الاتصال بـ Muse</h2>{msg}{code_box}{body}"
+
+
 def render_more(settings, user_rules, channels, csrf, update_msg="",
-                ignored_texts=None, ai_msg=None):
+                ignored_texts=None, ai_msg=None, gate=None, gate_msg="",
+                recovery_code=""):
     rule_rows = "".join(
         f"<div class=\"chan\"><span>{esc(channels[int(r['channel_id'])].name if int(r['channel_id']) in channels else r['channel_id'])}"
         f" — {FIELD_AR[r['field']]}: {esc(r['shape'])}</span>"
@@ -1367,7 +1433,8 @@ def render_more(settings, user_rules, channels, csrf, update_msg="",
     keys_open = " open" if ai_msg else ""
     return page("المزيد",
         f"<h2>المزيد</h2>"
-        f"<h2>تحديث البرنامج</h2><p class=\"meta\">الإصدار الحالي {esc(VERSION)}. "
+        + _gate_section(gate, csrf, gate_msg, recovery_code)
+        + f"<h2>تحديث البرنامج</h2><p class=\"meta\">الإصدار الحالي {esc(VERSION)}. "
         f"التحديث من هنا على طول، وإعداداتك واتصالك بتيليجرام محفوظة.</p>"
         f"{('<p class=meta>' + esc(update_msg) + '</p>') if update_msg else ''}"
         f"<div class=\"row\">"
