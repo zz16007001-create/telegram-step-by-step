@@ -15,7 +15,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 
 from app.config import DATA, FOLDERS, THUMBS
-from app.rules.engine import apply_rules, load_rules
+from app.rules.engine import apply_rules, generic_channel, load_rules
 ACCESS_FILE = DATA / "access.json"
 _lock = threading.Lock()  # اتصال واحد في المرة — لا مزاحمة جلسات
 
@@ -270,77 +270,165 @@ def _shrink_thumb(path, max_px=THUMB_MAX_PX):
     return dim is not None and dim <= max_px
 
 
-async def _fetch_models_async(channel_id, since, until=None):
+async def _download_thumb(client, ch, model, by_id):
+    """صورة مصغرة واحدة لكل موديل، آخرها 600، ولا تُنزَّل لو موجودة."""
+    model["thumb_file"] = None
+    tid = model.get("thumb_msg_id")
+    if not tid or tid not in by_id:
+        return
+    THUMBS.mkdir(parents=True, exist_ok=True)
+    name = f"{ch.id}_{tid}_600.jpg"
+    path = THUMBS / name
+    if not path.exists():
+        choice = _thumb_choice(by_id[tid])
+        if choice is not None:
+            try:
+                await client.download_media(by_id[tid], file=str(path),
+                                            thumb=choice)
+                if path.exists() and not _shrink_thumb(path):
+                    await client.download_media(by_id[tid], file=str(path),
+                                                thumb="m")
+                    _shrink_thumb(path)
+            except Exception:
+                path.unlink(missing_ok=True)
+    if path.exists() and path.stat().st_size > 0:
+        model["thumb_file"] = name
+
+
+async def _fetch_channel(client, ch, entity, since, until=None,
+                         after_id=None, stop_event=None):
+    """بوستات قناة واحدة داخل النطاق، أو ما بعد آخر بوست محفوظ.
+
+    مع after_id نقف بعد سياق صغير ورا آخر بوست، فلا تُقرأ مدة
+    الأيام كلها من الأول ولا تُستهلك بياناتها تاني. السياق الصغير
+    يربط صور موديل نصه بعد الحد، ويلقط تعديلًا قريبًا.
+    """
+    since = _parse_date(since)
+    until = _parse_date(until) if until is not None else None
+    raw, context = [], 0
+    async for m in client.iter_messages(entity, offset_date=until):
+        if stop_event is not None and stop_event.is_set():
+            return None  # وقف في النص: لا تُحفظ قناة ناقصة
+        raw.append(m)
+        when = _parse_date(getattr(m, "date", None))
+        if after_id and m.id <= after_id:
+            context += 1
+            if context >= 30:
+                break
+        elif when is not None and since is not None and when < since:
+            context += 1
+            if context >= 30:
+                break
+    msgs = [{
+        "id": m.id, "text": m.message or "",
+        "grouped_id": getattr(m, "grouped_id", None),
+        "has_photo": bool(getattr(m, "photo", None)),
+        "has_media": bool(getattr(m, "media", None)),
+        "date": m.date.isoformat() if getattr(m, "date", None) else None,
+        "_msg": m,
+    } for m in reversed(raw)]
+    # في التكملة من آخر بوست، حدّ البداية الزمني يفلتر المعروض عند
+    # الدمج في الكاش؛ هنا نرجع الجديد وسياقه القريب للدمج بلا تكرار.
+    models = evaluate_models(ch, msgs, since=None if after_id else since,
+                             until=until)
+    by_id = {m["id"]: m["_msg"] for m in msgs}
+    for model in models:
+        await _download_thumb(client, ch, model, by_id)
+    newest = raw[0] if raw else None
+    return {"channel": ch, "models": models,
+            "last_msg_id": newest.id if newest else after_id,
+            "last_date": (newest.date.isoformat()
+                          if newest is not None
+                          and getattr(newest, "date", None) else None)}
+
+
+async def _fetch_many_async(requests, on_channel=None, stop_event=None):
+    """تحديث قنوات كتير باتصال تيليجرام واحد وفحص فولدرات مرة واحدة.
+
+    requests: [{channel_id, since, until, after_id}]. on_channel(cid,
+    result_or_error) تُنادى بعد كل قناة فتُحفظ وتتقدم الحالة فورًا.
+    القنوات الزيادة في فولدرات المتابعة تُكتشف وتُرجع لتحذير صاحب
+    البرنامج، وتُقرأ بقواعد عامة حذرة لو اختار تحديثها.
+    """
     from app.telegram.client import get_client
     _, channels = load_rules()
-    ch = channels.get(int(channel_id))
-    if ch is None:
-        raise ValueError("قناة خارج الـ88 في ملف القواعد — البرنامج لا يقرأها")
     client = get_client()
     await client.connect()
+    discovered = []
     try:
         if not await client.is_user_authorized():
             raise RuntimeError("غير مسجل الدخول — شغّل أمر login أولًا")
         folders = await _folder_channels(client)
-        if ch.id not in folders.get(ch.folder, []):
-            raise RuntimeError(f"القناة غير موجودة في فولدر {ch.folder} على الحساب — لا تُقرأ")
-        entity = None
+        entities = {}
         async for d in client.iter_dialogs():
-            if getattr(d.entity, "id", None) == ch.id:
-                entity = d.entity
+            eid = getattr(d.entity, "id", None)
+            if eid:
+                entities[int(eid)] = d.entity
+        for folder, ids in folders.items():
+            for cid in ids:
+                if cid in channels:
+                    continue
+                entity = entities.get(cid)
+                name = (getattr(entity, "title", None)
+                        or getattr(entity, "first_name", None) or str(cid))
+                username = getattr(entity, "username", None)
+                discovered.append({"id": int(cid), "name": name,
+                                   "folder": folder,
+                                   "username": username})
+                channels[int(cid)] = generic_channel(
+                    cid, name, folder, username)
+        for req in requests:
+            if stop_event is not None and stop_event.is_set():
                 break
-        if entity is None:
-            raise RuntimeError("لا وصول للقناة في محادثات الحساب")
-        # كل بوستات النطاق، بلا سقف عدد. نبدأ من حدّ النهاية إن وُجد
-        # (دفعة digest) فلا يدخل بوست بعد ميعادها، وبعد أول رسالة قبل
-        # حدّ البداية نأخذ سياقًا محدودًا لربط صور موديل داخل النطاق.
-        since = _parse_date(since)
-        until = _parse_date(until) if until is not None else None
-        raw, context = [], 0
-        async for m in client.iter_messages(
-                entity, offset_date=until):
-            raw.append(m)
-            when = _parse_date(getattr(m, "date", None))
-            if when is not None and when < since:
-                context += 1
-                if context >= 100:
+            cid = int(req["channel_id"])
+            ch = channels.get(cid)
+            try:
+                if ch is None:
+                    raise ValueError("قناة خارج فولدرات المتابعة — لا تُقرأ")
+                if cid not in folders.get(ch.folder, []):
+                    raise RuntimeError(
+                        f"القناة غير موجودة في فولدر {ch.folder} "
+                        "على الحساب — لا تُقرأ")
+                entity = entities.get(cid)
+                if entity is None:
+                    raise RuntimeError("لا وصول للقناة في محادثات الحساب")
+                result = await _fetch_channel(
+                    client, ch, entity, req.get("since"), req.get("until"),
+                    after_id=req.get("after_id"), stop_event=stop_event)
+                if result is None:
                     break
-        msgs = [{
-            "id": m.id, "text": m.message or "",
-            "grouped_id": getattr(m, "grouped_id", None),
-            "has_photo": bool(getattr(m, "photo", None)),
-            "has_media": bool(getattr(m, "media", None)),
-            "date": m.date.isoformat() if getattr(m, "date", None) else None,
-            "_msg": m,
-        } for m in reversed(raw)]
-        models = evaluate_models(ch, msgs, since=since, until=until)
-        # صورة مصغرة واحدة لكل موديل، محفوظة محليًا
-        THUMBS.mkdir(parents=True, exist_ok=True)
-        by_id = {m["id"]: m["_msg"] for m in msgs}
-        for model in models:
-            model["thumb_file"] = None
-            tid = model.get("thumb_msg_id")
-            if not tid or tid not in by_id:
-                continue
-            name = f"{ch.id}_{tid}_600.jpg"
-            path = THUMBS / name
-            if not path.exists():
-                choice = _thumb_choice(by_id[tid])
-                if choice is not None:
-                    try:
-                        await client.download_media(by_id[tid], file=str(path), thumb=choice)
-                        if path.exists() and not _shrink_thumb(path):
-                            # بلا مكتبة تصغير على الهاتف: عينة أصغر في الحد
-                            await client.download_media(
-                                by_id[tid], file=str(path), thumb="m")
-                            _shrink_thumb(path)
-                    except Exception:
-                        path.unlink(missing_ok=True)
-            if path.exists() and path.stat().st_size > 0:
-                model["thumb_file"] = name
-        return ch, models
+                result["discovered"] = discovered
+                if on_channel:
+                    on_channel(cid, result)
+            except Exception as e:  # قناة فاشلة لا توقف الباقي
+                if on_channel:
+                    on_channel(cid, e)
+        return {"discovered": discovered}
     finally:
         await client.disconnect()
+
+
+def fetch_many(requests, on_channel=None, stop_event=None):
+    with _lock:
+        return asyncio.run(_fetch_many_async(
+            requests, on_channel=on_channel, stop_event=stop_event))
+
+
+async def _fetch_models_async(channel_id, since, until=None):
+    result = {}
+
+    def collect(cid, value):
+        result[cid] = value
+
+    await _fetch_many_async(
+        [{"channel_id": int(channel_id), "since": since, "until": until}],
+        on_channel=collect)
+    value = result.get(int(channel_id))
+    if isinstance(value, Exception):
+        raise value
+    if value is None:
+        raise RuntimeError("تعذر جلب القناة")
+    return value["channel"], value["models"]
 
 
 def fetch_models(channel_id, days=1):
@@ -370,7 +458,7 @@ async def _fetch_originals_async(model):
     _, channels = load_rules()
     ch = channels.get(int(model["channel_id"]))
     if ch is None:
-        raise ValueError("قناة خارج الـ88 — لا تُقرأ")
+        raise ValueError("قناة خارج فولدرات المتابعة — لا تُقرأ")
     folder = ORIGINALS / model["key"].replace(":", "_")
     folder.mkdir(parents=True, exist_ok=True)
     photos = []

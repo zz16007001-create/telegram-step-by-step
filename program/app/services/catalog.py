@@ -19,7 +19,9 @@ from app.rules.engine import load_rules, normalize_gold
 SETTINGS = JsonStore(DATA / "settings.json", DEFAULT_SETTINGS)
 STATE = JsonStore(DATA / "state.json",
                   {"site_prices": {}, "merges": [], "ignored_texts": [],
-                   "digest_cleared_keys": [], "preview_filter": {}})
+                   "digest_cleared_keys": [], "preview_filter": {},
+                   "update_status": None})
+DISCOVERED = JsonStore(DATA / "discovered_channels.json", [])
 CACHE = JsonStore(DATA / "catalog.json", {})  # المعاينة فقط
 DIGEST = JsonStore(DATA / "digest.json",
                    {"batches": [], "last_boundary": None})
@@ -69,6 +71,29 @@ def channel_updated_at():
             if str(cid).isdigit() and e.get("updated_at")}
 
 
+def discovered_channels():
+    return DISCOVERED.read() or []
+
+
+def save_discovered(entries):
+    """يحفظ القنوات المكتشفة في فولدرات المتابعة بلا قواعد خاصة،
+    فتظهر في المعاينة بتحذير وتبقى بعد تحديث البرنامج."""
+    if entries is None:
+        return discovered_channels()
+    DISCOVERED.write(entries)
+    return entries
+
+
+def update_status():
+    """نتيجة آخر عملية تحديث محفوظة: كاملة أو موقوفة غير مكتملة."""
+    return STATE.read().get("update_status")
+
+
+def _save_update_status(status):
+    STATE.update(lambda s: {**s, "update_status": status})
+    return status
+
+
 class RefreshJob:
     """تحديث في الخلفية بتقدم وزر وقف، لوجهة واحدة لا تختلط بغيرها:
     معاينة بعدد أيام إلى كاش المعاينة، أو دفعة digest بنطاقها الزمني
@@ -82,7 +107,8 @@ class RefreshJob:
         self._thread = None
         self.progress = {"state": "idle", "done": 0, "total": 0,
                          "current": "", "errors": [], "kind": "",
-                         "last_update": last_updated_at()}
+                         "last_update": last_updated_at(),
+                         "last_result": update_status()}
 
     def _fetch_preview(self, channel_id, days):
         if self._fetcher is not None:
@@ -105,8 +131,9 @@ class RefreshJob:
             self._stop.clear()
             self.progress = {"state": "running", "done": 0, "total": total,
                              "current": "", "errors": [], "kind": kind,
-                             "batch_id": batch_id,
-                             "last_update": last_updated_at()}
+                             "batch_id": batch_id, "started_at": time.time(),
+                             "last_update": last_updated_at(),
+                             "last_result": update_status()}
             self._thread = threading.Thread(target=target, daemon=True)
             self._thread.start()
             return True
@@ -136,55 +163,159 @@ class RefreshJob:
             if self.progress["state"] in ("done", "stopped"):
                 self.progress = {"state": "idle", "done": 0, "total": 0,
                                  "current": "", "errors": [], "kind": "",
-                                 "last_update": last_updated_at()}
+                                 "last_update": last_updated_at(),
+                                 "last_result": update_status()}
                 return True
             return False
 
+    def _finish(self, state):
+        self.progress["state"] = state
+        self.progress["current"] = ""
+        result = {"state": state, "at": int(time.time()),
+                  "done": self.progress.get("done", 0),
+                  "total": self.progress.get("total", 0),
+                  "kind": self.progress.get("kind", ""),
+                  "errors": len(self.progress.get("errors") or [])}
+        self.progress["last_result"] = _save_update_status(result)
+
+    def _store_preview(self, cid, models, days, since, last_msg_id=None,
+                       last_date=None, incremental=False):
+        """يحفظ قناة المعاينة مدموجة: الجديد يحل محل نفسه بالمفتاح،
+        والقديم داخل مدة الأيام يفضل، فالتكملة من آخر بوست لا تمسح
+        اللي قبلها ولا تكرره."""
+        def fn(cur):
+            old = cur.get(str(cid)) or {}
+            merged = {m["key"]: m for m in old.get("models", [])} \
+                if incremental else {}
+            for model in models:
+                merged[model["key"]] = model
+            kept = []
+            for model in merged.values():
+                when = _parse_iso(model.get("date"))
+                if when is None or when >= since:
+                    kept.append(model)
+            kept.sort(key=lambda m: m.get("date") or "", reverse=True)
+            return {**cur, str(cid): {
+                "updated_at": int(time.time()), "models": kept,
+                "last_msg_id": last_msg_id or old.get("last_msg_id"),
+                "last_date": last_date or old.get("last_date"),
+                "refresh_days": days}}
+        CACHE.update(fn)
+
     def _run_preview(self, channel_ids, days):
         _, channels = load_rules()
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+        cache = CACHE.read()
+        requests, incremental = [], {}
         for cid in channel_ids:
-            if self._stop.is_set():
-                self.progress["state"] = "stopped"
-                return
+            entry = cache.get(str(cid)) or {}
+            # تكملة من آخر بوست لو المدة لم تكبر عن آخر جلب كامل؛
+            # لو كبرت الأيام أو أول مرة، جلب المدة المطلوبة مرة واحدة.
+            inc = bool(entry.get("last_msg_id")
+                       and days <= int(entry.get("refresh_days") or 0))
+            incremental[int(cid)] = inc
+            requests.append({
+                "channel_id": int(cid), "since": since.isoformat(),
+                "after_id": entry.get("last_msg_id") if inc else None})
+
+        def handle(cid, value):
             ch = channels.get(int(cid))
             self.progress["current"] = ch.name if ch else str(cid)
-            try:
-                _, models = self._fetch_preview(int(cid), days)
-                CACHE.update(lambda cur, cid=str(cid), models=models: {
-                    **cur, cid: {"updated_at": int(time.time()),
-                                 "models": models}})
-            except Exception as e:  # قناة فاشلة لا توقف الباقي
+            if isinstance(value, Exception):
                 self.progress["errors"].append(
-                    {"channel": self.progress["current"], "error": str(e)})
+                    {"channel": self.progress["current"],
+                     "error": str(value)})
+            else:
+                if value.get("discovered") is not None:
+                    save_discovered(value["discovered"])
+                self._store_preview(
+                    cid, value["models"], days, since,
+                    last_msg_id=value.get("last_msg_id"),
+                    last_date=value.get("last_date"),
+                    incremental=incremental.get(int(cid), False))
             self.progress["done"] += 1
             self.progress["last_update"] = last_updated_at()
-        self.progress["state"] = "done"
-        self.progress["current"] = ""
+
+        if self._fetcher is not None:
+            for req in requests:
+                if self._stop.is_set():
+                    return self._finish("stopped")
+                cid = req["channel_id"]
+                ch = channels.get(cid)
+                self.progress["current"] = ch.name if ch else str(cid)
+                try:
+                    _, models = self._fetcher(cid, days)
+                    last_id = max(
+                        [m.get("msg_id") or 0 for m in models]
+                        + [pid for m in models
+                           for pid in m.get("photo_msg_ids") or []]
+                        + [0]) or None
+                    handle(cid, {"models": models,
+                                 "last_msg_id": last_id,
+                                 "last_date": None})
+                except Exception as e:
+                    handle(cid, e)
+        else:
+            from app.telegram.reader import fetch_many
+            try:
+                outcome = fetch_many(requests, on_channel=handle,
+                                     stop_event=self._stop)
+                save_discovered(outcome.get("discovered"))
+            except Exception as e:
+                self.progress["errors"].append(
+                    {"channel": "تيليجرام", "error": str(e)})
+        self._finish("stopped" if self._stop.is_set()
+                     and self.progress["done"] < len(requests) else "done")
 
     def _run_digest(self, batch, channel_ids):
         _, channels = load_rules()
         errors = []
-        for cid in channel_ids:
-            if self._stop.is_set():
-                # دفعة ناقصة لا تُختم مجلوبة؛ المجدول يعيدها كاملة
-                self.progress["state"] = "stopped"
-                return
+        requests = [{"channel_id": int(cid),
+                     "since": batch["window_start"],
+                     "until": batch["window_end"]}
+                    for cid in channel_ids]
+
+        def handle(cid, value):
             ch = channels.get(int(cid))
             self.progress["current"] = ch.name if ch else str(cid)
-            try:
-                _, models = self._fetch_digest(
-                    int(cid), batch["window_start"], batch["window_end"])
-                _store_digest_channel(batch["id"], cid, models)
-            except Exception as e:  # قناة فاشلة لا توقف الدفعة
+            if isinstance(value, Exception):
                 errors.append({"channel": self.progress["current"],
-                               "error": str(e)})
+                               "error": str(value)})
                 self.progress["errors"].append(errors[-1])
+            else:
+                if value.get("discovered") is not None:
+                    save_discovered(value["discovered"])
+                _store_digest_channel(batch["id"], cid, value["models"])
             self.progress["done"] += 1
             self.progress["last_update"] = digest_last_updated_at()
-        _finish_digest_batch(batch["id"], errors)
-        self.progress["state"] = "done"
-        self.progress["current"] = ""
 
+        if self._digest_fetcher is not None or self._fetcher is not None:
+            for req in requests:
+                if self._stop.is_set():
+                    # دفعة ناقصة لا تُختم مجلوبة؛ المجدول يعيدها كاملة
+                    return self._finish("stopped")
+                cid = req["channel_id"]
+                ch = channels.get(cid)
+                self.progress["current"] = ch.name if ch else str(cid)
+                try:
+                    _, models = self._fetch_digest(
+                        cid, batch["window_start"], batch["window_end"])
+                    handle(cid, {"models": models})
+                except Exception as e:
+                    handle(cid, e)
+        else:
+            from app.telegram.reader import fetch_many
+            try:
+                outcome = fetch_many(requests, on_channel=handle,
+                                     stop_event=self._stop)
+                save_discovered(outcome.get("discovered"))
+            except Exception as e:
+                errors.append({"channel": "تيليجرام", "error": str(e)})
+                self.progress["errors"].append(errors[-1])
+        if self._stop.is_set() and self.progress["done"] < len(requests):
+            return self._finish("stopped")
+        _finish_digest_batch(batch["id"], errors)
+        self._finish("done")
 
 JOB = RefreshJob()
 
@@ -417,9 +548,18 @@ def preview_filter():
     return saved if isinstance(saved, dict) else {}
 
 
-def save_preview_filter(folder, date_from, date_to, channel_ids):
+def save_preview_filter(folder, date_from, date_to, channel_ids,
+                        update_channel_ids=None):
+    """channels للعرض من كارت فلترة، وupdate_channels لتعليم
+    التحديث من خانة القنوات العلوية — اختيار العرض لا يلخبط
+    اختيار التحديث والعكس."""
+    old = preview_filter()
     value = {"folder": folder, "from": date_from, "to": date_to,
-             "channels": [int(i) for i in channel_ids]}
+             "channels": [int(i) for i in channel_ids],
+             "update_channels": [int(i) for i in
+                                 (old.get("update_channels")
+                                  if update_channel_ids is None
+                                  else update_channel_ids) or []]}
     STATE.update(lambda s: {**s, "preview_filter": value})
     return value
 
@@ -451,6 +591,16 @@ def cached_models(folder=None, channel_id=None):
               if channel_id is None or int(cid) == int(channel_id)
               for m in entry.get("models", [])]
     return _visible(models, folder, _ignored_set())
+
+
+def cached_models_by_channel(channel_ids):
+    """موديلات قنوات مختارة بقراءة كاش واحدة، لا قراءة كاملة لكل
+    قناة — كان من أسباب ثقل المعاينة مع قنوات كتير."""
+    cache = CACHE.read()
+    ignored = _ignored_set()
+    return {int(cid): _visible(
+        list((cache.get(str(cid)) or {}).get("models", [])), None, ignored)
+        for cid in channel_ids}
 
 
 def digest_models(folder=None):
@@ -522,11 +672,11 @@ def unmerge(merge_id):
     return True
 
 
-def apply_merges(models):
+def apply_merges(models, merges_list=None):
     """يطبّق الضم على قائمة معروضة: المضموم كارت واحد بصوره كلها."""
     by_key = {m["key"]: m for m in models}
     consumed, out = set(), []
-    for merge in merges():
+    for merge in (merges() if merges_list is None else merges_list):
         members = [by_key[k] for k in merge["keys"] if k in by_key]
         if len(members) < 2:
             continue

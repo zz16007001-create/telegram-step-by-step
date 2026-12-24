@@ -18,8 +18,8 @@ STATUS_AR = {"accepted": "مقبول", "review": "مراجعة", "excluded": "م
 CSS = """
 *{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f7f3ea;color:#2b2b26}
 header{background:linear-gradient(135deg,#2f5d3a,#3d7350);color:#fff;padding:6px 12px;
-display:flex;align-items:baseline;gap:8px}
-header h1{font-size:16px;margin:0}header img.logo{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#fff;flex:none}header p{margin:0;font-size:11px;opacity:.92}
+display:flex;align-items:center;gap:8px}
+header h1{font-size:16px;margin:0}header img.logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#fff;flex:none}header p{margin:0;font-size:11px;opacity:.92}
 nav.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:50;display:flex;
 background:#fff;border-top:1px solid #e3dccb;box-shadow:0 -3px 12px rgba(74,59,34,.16);
 padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
@@ -42,15 +42,17 @@ border-radius:10px;padding:8px 6px;font-size:13px;text-align:center;list-style:n
 .merge-menu .merge-box{display:flex;gap:6px;margin-top:6px}
 .merge-menu .merge-box input{flex:1}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden}
+.card{background:#fff;border:1px solid #e3dccb;border-radius:12px;padding:6px;overflow:hidden;display:flex;flex-direction:column;height:100%}
 .photo{position:relative;display:block}.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#efe9da;display:block}
 .noimg{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;background:#efe9da;border-radius:10px;color:#7a7568}
 .count{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(43,43,38,.82);color:#fff;
-padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
+padding:2px 7px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.post-date{position:absolute;bottom:8px;inset-inline-end:8px;background:rgba(43,43,38,.82);color:#fff;
+padding:2px 7px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700}
 .card-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 2px 2px}
 .accepted{background:#e0f2e4;color:#146c2e}.review{background:#fff3cd;color:#8a6d00}.excluded{background:#f3d9d9;color:#8c1d1d}
-.lines{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;align-items:flex-start;font-size:14px;line-height:1.55;font-weight:600;word-break:break-word;margin:0 2px}
+.lines{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:flex-start;align-content:space-between;flex:1;font-size:14px;line-height:1.55;font-weight:600;word-break:break-word;margin:4px 2px;padding:4px 0}
 .price-lines{display:flex;flex-direction:column;align-items:flex-start}
 .price-line{color:#d92d20;font-weight:800}
 .code-line{margin-inline-start:auto;text-align:left}
@@ -67,7 +69,7 @@ padding:10px;font-family:inherit;font-size:14px;line-height:1.7}
 .chan{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;background:#fff;
 border:1px solid #e3dccb;border-radius:10px;margin:6px 0}.chan label{margin:0;display:flex;gap:8px;align-items:center}
 .chan input{width:auto}.ok{color:#146c2e}.bad{color:#8c1d1d}.small{font-size:13px;color:#7a7568}
-.bar{height:14px;background:#efe9da;border-radius:999px;overflow:hidden;margin:8px 0}
+.bar{height:12px;background:#efe9da;border-radius:999px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:#2f5d3a;width:0;transition:width .4s}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .pick{display:flex;gap:4px;align-items:center;font-size:13px;font-weight:600;margin:0}.pick input{width:auto}
@@ -75,7 +77,11 @@ border:1px solid #e3dccb;border-radius:10px;margin:6px 0}.chan label{margin:0;di
 .card-foot .pick{position:absolute;left:0;top:1px}
 .ignore-row{display:flex;margin-top:6px}
 button.ignore-btn{margin-inline-start:auto;padding:4px 10px;font-size:12px;border-radius:8px}
-.card-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.card-controls{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin-top:auto;padding-top:6px}
+.card-controls .site-price{grid-column:1/-1}
+.card-controls .merchant-details{justify-self:end;text-align:left}
+.card-controls .merchant-details[open]{grid-column:1/-1;justify-self:stretch}
+.card-controls .merchant-details summary{text-align:left}
 .site-price{display:flex;gap:4px;align-items:center;flex:1;min-width:130px;font-size:13px;font-weight:600}.site-price input{flex:1;padding:6px;font-size:14px}
 .pill{display:inline-block;padding:2px 12px;border-radius:999px;font-weight:700;font-size:14px}
 .pill.blue{background:#dbe7fb;color:#1c4ed8}.pill.green{background:#dcefe0;color:#146c2e}
@@ -135,7 +141,7 @@ justify-content:space-between}
 .pv-btn-section.active{background:#2f5d3a;color:#fff;border-color:#2f5d3a}
 .pv-btn-filter{background:#e67e22;color:#fff;min-width:78px}
 .pv-btn-filter.open{background:#c96a12}
-.pv-progress{height:3px;background:#e6edda;border-radius:2px;margin-top:7px;overflow:hidden;display:none}
+.pv-progress{height:10px;background:#e6edda;border-radius:2px;margin-top:7px;overflow:hidden;display:none}
 .pv-progress.on{display:block}
 .pv-progress i{display:block;height:100%;width:0;background:#2f5d3a;transition:width .3s}
 .pv-status{display:none;margin-top:5px;font-size:12px;color:#7a8272}
@@ -186,6 +192,17 @@ font-weight:800;text-decoration:none;display:inline-block}
 border-radius:12px;padding:11px 14px;font-weight:700;text-align:center;display:none;
 box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .thumbs{display:grid;grid-template-columns:1fr;gap:4px}.thumbs.multi{grid-template-columns:1fr 1fr}.thumbs img{width:100%}
+.pv-days-row{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#fffdf7;
+border-bottom:1px solid #e3ddcb;font-size:13px;font-weight:700;color:#2f5d3a}
+.pv-days-row input{width:64px;height:32px;padding:0 6px;text-align:center}
+.pv-days-row .hint{font-size:11.5px;font-weight:600;color:#7a8272}
+.pv-filter-channels{margin-top:8px}
+.pv-filter-channels .pv-panel{max-height:46vh;overflow-y:auto}
+.pv-show-btn{background:#2f5d3a;color:#fff;min-width:74px}
+.ch-warn{flex:none;font-size:10.5px;font-weight:800;color:#b3402e;background:#fbe3e0;
+border-radius:999px;padding:1px 7px;white-space:nowrap}
+.update-note{font-size:12px;color:#b3402e;font-weight:700;margin:4px 0}
+.more-models{display:block;text-align:center;margin:14px auto;max-width:320px}
 """
 
 JS = """
@@ -377,7 +394,10 @@ document.addEventListener('submit', async (e)=>{
       history.pushState(null,'',data.redirect); }
   }catch(err){ toast('تعذر التنفيذ: '+err.message); }
 });
-function relTime(epoch){
+function relTime(epoch,lastResult){
+  if(lastResult&&lastResult.state==='stopped')
+    return 'آخر تحديث '+relAgo(lastResult.at)+' — موقوف غير مكتمل، اتحدّث '
+      +lastResult.done+' من '+lastResult.total;
   if(!epoch) return 'لسه ما حصلش تحديث';
   const diff=Math.max(0,Math.floor(Date.now()/1000)-epoch);
   const when=new Date(epoch*1000).toLocaleTimeString('ar-EG',
@@ -389,13 +409,20 @@ function relTime(epoch){
   else ago='من '+Math.round(diff/86400)+' يوم';
   return 'آخر تحديث '+ago+' ('+when+')';
 }
+function relAgo(epoch){
+  const diff=Math.max(0,Math.floor(Date.now()/1000)-epoch);
+  if(diff<90) return 'من لحظات';
+  if(diff<3600) return 'من '+Math.round(diff/60)+' دقيقة';
+  if(diff<86400) return 'من '+Math.round(diff/3600)+' ساعة';
+  return 'من '+Math.round(diff/86400)+' يوم';
+}
 
-function pvSyncCounts(){
-  const form=document.getElementById('preview-filter'); if(!form) return;
+function pvSyncPanel(panelId, inputName, countId){
+  const panel=document.getElementById(panelId); if(!panel) return 0;
   let total=0;
-  form.querySelectorAll('.pv-sec-head').forEach(head=>{
+  panel.querySelectorAll('.pv-sec-head').forEach(head=>{
     const body=head.nextElementSibling;
-    const boxes=[...body.querySelectorAll('input[name=channel]')];
+    const boxes=[...body.querySelectorAll('input[name='+inputName+']')];
     const n=boxes.filter(c=>c.checked).length; total+=n;
     const secBox=head.querySelector('input[type=checkbox]');
     secBox.checked=n===boxes.length&&n>0;
@@ -403,15 +430,31 @@ function pvSyncCounts(){
     head.querySelector('.sec-count').textContent=
       boxes.length+' قناة'+(n?' • محدد '+n:'');
   });
-  document.getElementById('pv-channels-count').textContent=
-    total?'محدد '+total+' قناة':'مفيش قناة محددة';
+  const count=document.getElementById(countId);
+  if(count) count.textContent=total?'محدد '+total+' قناة':'مفيش قناة محددة';
+  return total;
+}
+function pvSyncCounts(){
+  pvSyncPanel('pv-channels-panel','channel','pv-channels-count');
+  pvSyncPanel('pv-filter-channels-panel','display_channel',
+              'pv-filter-channels-count');
 }
 let pvApplyTimer=null;
 async function pvApply(){
   const form=document.getElementById('preview-filter'); if(!form) return;
-  const fd=new FormData(form);
-  fd.delete('token'); fd.delete('back');
-  const url='/preview?'+new URLSearchParams(fd).toString();
+  const params=new URLSearchParams();
+  params.set('applied','1');
+  params.set('folder',form.querySelector('input[name=folder]').value);
+  params.set('from',document.getElementById('pv-date-from').value);
+  params.set('to',document.getElementById('pv-date-to').value);
+  const days=document.getElementById('pv-refresh-days');
+  if(days) params.set('refresh_days',days.value);
+  // العرض للقنوات المحددة في كارت فلترة بس، لا تعليم التحديث العلوي
+  form.querySelectorAll('input[name=display_channel]:checked')
+    .forEach(c=>params.append('display_channel',c.value));
+  form.querySelectorAll('input[name=channel]:checked')
+    .forEach(c=>params.append('update_channel',c.value));
+  const url='/preview?'+params.toString();
   const r=await fetch(url,{headers:{'X-Ajax':'1'}});
   const doc=new DOMParser().parseFromString(await r.text(),'text/html');
   const fresh=doc.getElementById('preview-models');
@@ -428,6 +471,19 @@ document.addEventListener('click',(e)=>{
   const fBtn=e.target.closest('#pv-filter-btn');
   const secBtn=e.target.closest('.pv-btn-section');
   const toggle=e.target.closest('.pv-sec-toggle');
+  const fChBtn=e.target.closest('#pv-filter-channels-btn');
+  const showBtn=e.target.closest('#pv-show-btn');
+  if(fChBtn){
+    const panel=document.getElementById('pv-filter-channels-panel');
+    const open=panel.classList.toggle('open');
+    fChBtn.classList.toggle('open',open);
+    fChBtn.setAttribute('aria-expanded',open);
+  }
+  if(showBtn){
+    e.preventDefault();
+    pvApply().then(()=>window.scrollTo({top:0,behavior:'smooth'}))
+      .catch(()=>toast('تعذر العرض'));
+  }
   if(chBtn){
     const panel=document.getElementById('pv-channels-panel');
     const open=panel.classList.toggle('open');
@@ -466,14 +522,17 @@ document.addEventListener('change',(e)=>{
   const form=document.getElementById('preview-filter'); if(!form) return;
   if(e.target.matches('.pv-sec-check')){
     const body=e.target.closest('.pv-sec-head').nextElementSibling;
-    body.querySelectorAll('input[name=channel]')
+    body.querySelectorAll('input[type=checkbox]')
       .forEach(c=>c.checked=e.target.checked);
-    pvSyncCounts(); pvApplySoon(); return;
+    pvSyncCounts(); return;
   }
-  if(e.target.matches('#preview-filter input[name=channel]')){
-    pvSyncCounts(); pvApplySoon(); return;
+  if(e.target.matches('#preview-filter input[name=channel],'
+      +'#preview-filter input[name=display_channel]')){
+    // التعليم وحده لا يعرض: العرض بزر «عرض» في كارت فلترة،
+    // وتعليم التحديث العلوي لا يغير المعروض أبدًا.
+    pvSyncCounts(); return;
   }
-  if(e.target.matches('#pv-date-from,#pv-date-to')) pvApplySoon();
+  if(e.target.matches('#pv-refresh-days')) pvApplySoon();
 });
 document.addEventListener('submit',(e)=>{
   // حدّث بلا قناة محددة: تنبيه وفتح خانة القنوات، بلا طلب تحديث
@@ -524,13 +583,14 @@ async function pollProgress(){
     const running=p.state==='running';
     box.querySelector('.bar-wrap').style.display=running?'':'none';
     box.querySelector('.last-update').style.display=running?'none':'';
-    box.querySelector('.last-update').textContent=relTime(p.last_update);
+    box.querySelector('.last-update').textContent=relTime(p.last_update,p.last_result);
     if(running){
       sawRunning=true;
       const pct=p.total?Math.round(p.done*100/p.total):0;
       box.querySelector('i').style.width=pct+'%';
       box.querySelector('.ptext').textContent=
-        'بيحدّث: '+(p.current||'')+' — '+p.done+'/'+p.total+
+        'بيحدّث: '+(p.current||'')+' — خلص '+p.done+' من '+p.total+
+        ' — باقي '+Math.max(0,p.total-p.done)+' — '+pct+'%'+
         (p.errors&&p.errors.length?' — أخطاء: '+p.errors.length:'');
       if(!box.querySelector('form[action="/refresh-stop"]')){
         const f=document.createElement('form');
@@ -544,6 +604,11 @@ async function pollProgress(){
         box.querySelector('.bar-wrap').appendChild(f);
       }
       progressTimer=setTimeout(pollProgress,800);
+    } else if(!running&&p.last_result&&p.last_result.state==='stopped'
+              &&!sawRunning){
+      status.innerHTML='<span class="warn">'
+        +relTime(p.last_update,p.last_result)+'</span>';
+      status.classList.add('on');
     } else if(sawRunning&&(p.state==='done'||p.state==='stopped')){
       sawRunning=false;
       try{ await fetch('/api/progress-ack',{method:'POST',
@@ -572,11 +637,18 @@ async function pvPollProgress(box){
       stopBtn.disabled=false;
       bar.classList.add('on');
       fill.style.width=(p.total?Math.round(p.done*100/p.total):0)+'%';
-      status.innerHTML='بيحدّث <b>'+(p.current||'')+'</b> — '
-        +(p.done+1> p.total?p.total:p.done+1)+' من '+p.total
+      const pct=p.total?Math.round(p.done*100/p.total):0;
+      status.innerHTML='بيحدّث <b>'+(p.current||'')+'</b> — خلص '
+        +p.done+' من '+p.total+' — باقي '+Math.max(0,p.total-p.done)
+        +' — '+pct+'%'
         +(p.errors&&p.errors.length?' — أخطاء: '+p.errors.length:'');
       status.classList.add('on');
       progressTimer=setTimeout(pollProgress,800);
+    } else if(!running&&p.last_result&&p.last_result.state==='stopped'
+              &&!sawRunning){
+      status.innerHTML='<span class="warn">'
+        +relTime(p.last_update,p.last_result)+'</span>';
+      status.classList.add('on');
     } else if(sawRunning&&(p.state==='done'||p.state==='stopped')){
       sawRunning=false;
       try{ await fetch('/api/progress-ack',{method:'POST',
@@ -699,8 +771,26 @@ def page(title, body):
             f"<script>{JS}</script></body></html>")
 
 
-def _rel_update(epoch):
+def _ago_text(epoch):
     import time as _time
+    if not epoch:
+        return "من لحظات"
+    diff = max(0, int(_time.time()) - int(epoch))
+    if diff < 90:
+        return "من لحظات"
+    if diff < 3600:
+        return f"من {round(diff / 60)} دقيقة"
+    if diff < 86400:
+        return f"من {round(diff / 3600)} ساعة"
+    return f"من {round(diff / 86400)} يوم"
+
+
+def _rel_update(epoch, last_result=None):
+    import time as _time
+    if last_result and last_result.get("state") == "stopped":
+        return (f"آخر تحديث {_ago_text(last_result.get('at'))} — "
+                f"موقوف غير مكتمل، اتحدّث {last_result.get('done', 0)} "
+                f"من {last_result.get('total', 0)}")
     if not epoch:
         return "لسه ما حصلش تحديث"
     diff = max(0, int(_time.time()) - int(epoch))
@@ -730,9 +820,11 @@ def progress_box(progress, csrf='', back='/'):
             f"<div class=\"bar-wrap\" style=\"display:{'' if running else 'none'}\">"
             f"<div class=\"bar\"><i style=\"width:{pct}%\"></i></div>"
             f"<p class=\"ptext meta\">بيحدّث: {esc(progress.get('current') or '')}"
-            f" — {progress.get('done', 0)}/{progress.get('total', 0)}</p>{stop}</div>"
+            f" — خلص {progress.get('done', 0)} من {progress.get('total', 0)}"
+            f" — باقي {max(0, progress.get('total', 0) - progress.get('done', 0))}"
+            f" — {pct}%</p>{stop}</div>"
             f"<p class=\"last-update\" style=\"display:{'none' if running else ''}\">"
-            f"{esc(_rel_update(progress.get('last_update')))}</p></div>")
+            f"{esc(_rel_update(progress.get('last_update'), progress.get('last_result')))}</p></div>")
 
 
 def _lines_html(model):
@@ -779,18 +871,41 @@ def _lines_html(model):
     return "".join(parts)
 
 
+_MONTHS_AR = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+              "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+
+def _post_date(model):
+    """تاريخ البوست رقم واسم الشهر بس، بتوقيت القاهرة."""
+    raw = model.get("date")
+    if not raw:
+        return ""
+    try:
+        when = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if when.tzinfo is not None:
+        from zoneinfo import ZoneInfo
+        when = when.astimezone(ZoneInfo("Africa/Cairo"))
+    return f"{when.day} {_MONTHS_AR[when.month - 1]}"
+
+
 def _card(model, site_price, back):
     thumbs = model.get("thumb_files") or (
         [model["thumb_file"]] if model.get("thumb_file") else [])
     if thumbs:
-        imgs = "".join(f"<img src=\"/thumb/{quote(t)}\" alt=\"\">" for t in thumbs[:4])
+        imgs = "".join(f"<img src=\"/thumb/{quote(t)}\" alt=\"\" loading=\"lazy\" decoding=\"async\">" for t in thumbs[:4])
         photo = (f"<a class=\"photo\" href=\"{esc(model.get('link') or '#')}\" "
                  f"target=\"_blank\" rel=\"noopener\">"
                  f"<span class=\"thumbs{' multi' if len(thumbs)>1 else ''}\">{imgs}</span>"
-                 f"<span class=\"count\">صور: {len(model.get('photo_msg_ids') or [])}</span></a>")
+                 f"<span class=\"count\">صور: {len(model.get('photo_msg_ids') or [])}</span>"
+                 + (f"<span class=\"post-date\">{esc(_post_date(model))}</span>"
+                    if _post_date(model) else "") + "</a>")
     else:
         photo = ("<div class=\"photo\"><div class=\"noimg\">بلا صورة</div>"
-                 f"<span class=\"count\">صور: {len(model.get('photo_msg_ids') or [])}</span></div>")
+                 f"<span class=\"count\">صور: {len(model.get('photo_msg_ids') or [])}</span>"
+                 + (f"<span class=\"post-date\">{esc(_post_date(model))}</span>"
+                    if _post_date(model) else "") + "</div>")
     lines = _lines_html(model)
     incomplete = model["status"] == "review" or not model.get("prices")
     add_rule = ""
@@ -829,11 +944,13 @@ def _card(model, site_price, back):
         f"<div class=\"card-controls\">"
         f"<div class=\"site-price\"><span>سعر الموقع</span>"
         f"<input type=\"number\" inputmode=\"numeric\" name=\"price_{esc(model['key'])}\" "
-        f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div>{select_btn}</div>"
+        f"value=\"{esc(site_price or '')}\" placeholder=\"جنيه\"></div>"
+        f"{select_btn}"
+        f"<details class=\"merchant-details\"><summary>نص التاجر</summary>"
+        f"<pre>{esc(model.get('caption') or '')}</pre>{ignore}</details>"
         + (f"<div class=\"row\">{action}</div>" if action else "")
-        + f"<div class=\"card-foot\"><details><summary>نص التاجر</summary>"
-          f"<pre>{esc(model.get('caption') or '')}</pre>{ignore}</details>{pick}</div>"
-        f"</div>")
+        + (f"<div class=\"card-foot\">{pick}</div>" if pick else "")
+        + f"</div></div>")
 
 
 def models_grid(models, site_prices, csrf, back,
@@ -893,7 +1010,7 @@ def _batch_label(batch, queue=0, next_at=None):
 
 
 def render_digest(models, folder, site_prices, csrf, progress,
-                  batch=None, queue=0, next_at=None):
+                  batch=None, queue=0, next_at=None, limit=80):
     if folder not in FOLDERS:
         folder = FOLDERS[0]
     tabs = "".join(
@@ -905,11 +1022,16 @@ def render_digest(models, folder, site_prices, csrf, progress,
               f"name=\"action\" value=\"finish\">خلصت</button></div>")
     empty = ("الدفعة بتتجاب دلوقتي…" if batch and not batch.get("fetched_at")
              else "لا موديلات في الدفعة دي في القسم ده.")
+    more = ""
+    if len(models) > limit:
+        more = (f"<a class=\"btn secondary more-models\" "
+                f"href=\"/?folder={quote(folder)}&limit={limit + 80}\">"
+                f"اعرض المزيد ({len(models) - limit} باقي)</a>")
     return page("digest",
                 f"{progress_box(progress, csrf, back)}"
                 f"{_batch_label(batch, queue, next_at)}{sticky}"
-                + models_grid(models, site_prices, csrf, back,
-                              empty_text=empty))
+                + models_grid(models[:limit], site_prices, csrf, back,
+                              empty_text=empty) + more)
 
 
 FOLDER_LABELS = {"احذية": "أحذية", "شنط": "شنط", "دهب": "دهب صيني"}
@@ -936,50 +1058,29 @@ def _age_text(epoch):
     return text, " stale"
 
 
-def render_preview(channels, selected, models_by_channel, site_prices,
-                   csrf, progress, days=1, folder="احذية",
-                   date_from="", date_to="", saved_ids=None,
-                   updated_map=None):
-    """المعاينة بجزئها العلوي المعتمد بالظبط: خانة القنوات وجنبها
-    حدّث ووقف التحديث، وتحتهم أزرار الأقسام الخضراء وفلترة
-    البرتقالية بخانتي تاريخ بس. خانة القنوات فيها كل قسم مضغوط
-    في عنوان وجنبه مربع يعلّم على قنواته كلها، وكل قناة خانة
-    قصيرة تحت اللي قبلها وجنبها على الشمال آخر تحديث ليها.
-    كروت الموديلات تحت زي ما هي، والفلتر محفوظ لو خرج ورجع."""
-    if folder not in FOLDERS:
-        folder = FOLDERS[0]
-    selected_ids = [c.id for c in selected]
-    saved_ids = list(saved_ids if saved_ids is not None else selected_ids)
-    updated_map = updated_map or {}
-    params = [("applied", "1"), ("folder", folder),
-              ("from", date_from), ("to", date_to)]
-    params += [("channel", str(i)) for i in saved_ids]
-    back = "/preview?" + "&".join(f"{k}={quote(str(v))}" for k, v in params)
-    running = progress.get("state") == "running"
-    pct = round(progress["done"] * 100 / progress["total"]) \
-        if progress.get("total") else 0
-    status = ""
-    if running:
-        status = (f"بيحدّث <b>{esc(progress.get('current') or '')}</b> — "
-                  f"{min(progress.get('done', 0) + 1, progress.get('total', 0))} "
-                  f"من {progress.get('total', 0)}")
-    sections_html = ""
+def _channel_sections(channels, marked_ids, input_name, updated_map):
+    """أقسام القنوات المضغوطة بنفس الطريقة والترتيب والشكل في خانة
+    القنوات العلوية وداخل كارت فلترة على السواء."""
+    html_out = ""
     for f in FOLDERS:
         chans = sorted((c for c in channels.values() if c.folder == f),
                        key=lambda c: c.name)
-        marked = sum(1 for c in chans if c.id in saved_ids)
+        marked = sum(1 for c in chans if c.id in marked_ids)
         rows = ""
         for c in chans:
             age, age_cls = _age_text(updated_map.get(c.id)
                                      or updated_map.get(str(c.id)))
+            warn = ("<span class=\"ch-warn\">بلا قواعد خاصة</span>"
+                    if getattr(c, "generic", False)
+                    and not getattr(c, "has_user_rules", False) else "")
             rows += (f"<label class=\"pv-ch-row\">"
-                     f"<input type=\"checkbox\" name=\"channel\" "
+                     f"<input type=\"checkbox\" name=\"{input_name}\" "
                      f"value=\"{c.id}\" "
-                     f"{'checked' if c.id in saved_ids else ''}>"
-                     f"<span class=\"ch-name\">{esc(c.name)}</span>"
+                     f"{'checked' if c.id in marked_ids else ''}>"
+                     f"<span class=\"ch-name\">{esc(c.name)}</span>{warn}"
                      f"<span class=\"ch-age{age_cls}\">{esc(age)}</span>"
                      f"</label>")
-        sections_html += (
+        html_out += (
             f"<div class=\"pv-sec-head\">"
             f"<input type=\"checkbox\" class=\"pv-sec-check\" "
             f"aria-label=\"تحديد كل قنوات {esc(FOLDER_LABELS[f])}\" "
@@ -992,11 +1093,56 @@ def render_preview(channels, selected, models_by_channel, site_prices,
             f"{f' • محدد {marked}' if marked else ''}</span>"
             f"<span class=\"chev\">▼</span></button></div>"
             f"<div class=\"pv-sec-body\" data-folder=\"{esc(f)}\">{rows}</div>")
+    return html_out
+
+
+def render_preview(channels, selected, models_by_channel, site_prices,
+                   csrf, progress, days=1, folder="احذية",
+                   date_from="", date_to="", saved_ids=None,
+                   updated_map=None, display_ids=None, limit=80):
+    """المعاينة: خانة القنوات العلوية للتحديث وجنبها حدّث ووقف،
+    وأزرار الأقسام وفلترة. كارت فلترة فيه المدة وخانة قنوات بنفس
+    شكل العلوية وأقسامها المضغوطة وجنبها زر عرض، فالمعروض هو
+    بوستات القنوات المحددة فيه بس في المدة المختارة. الفلتر
+    وتعليم التحديث محفوظان لو خرج ورجع."""
+    if folder not in FOLDERS:
+        folder = FOLDERS[0]
+    selected_ids = [c.id for c in selected]
+    display_ids = list(display_ids if display_ids is not None
+                       else selected_ids)
+    saved_ids = list(saved_ids if saved_ids is not None else display_ids)
+    updated_map = updated_map or {}
+    params = [("applied", "1"), ("folder", folder),
+              ("from", date_from), ("to", date_to),
+              ("refresh_days", str(days))]
+    params += [("display_channel", str(i)) for i in display_ids]
+    params += [("update_channel", str(i)) for i in saved_ids]
+    back = "/preview?" + "&".join(f"{k}={quote(str(v))}" for k, v in params)
+    running = progress.get("state") == "running"
+    pct = round(progress["done"] * 100 / progress["total"]) \
+        if progress.get("total") else 0
+    status = ""
+    if running:
+        status = (f"بيحدّث <b>{esc(progress.get('current') or '')}</b> — "
+                  f"خلص {progress.get('done', 0)} من {progress.get('total', 0)}"
+                  f" — باقي {max(0, progress.get('total', 0) - progress.get('done', 0))}"
+                  f" — {pct}%")
+    elif (progress.get("last_result") or {}).get("state") == "stopped":
+        status = (f"<span class=\"warn\">"
+                  f"{esc(_rel_update(progress.get('last_update'), progress.get('last_result')))}"
+                  f"</span>")
+    sections_html = _channel_sections(channels, saved_ids, "channel",
+                                      updated_map)
+    filter_sections_html = _channel_sections(
+        channels, display_ids, "display_channel", updated_map)
     tabs = "".join(
         f"<button type=\"submit\" name=\"folder_btn\" value=\"{esc(f)}\" "
         f"class=\"pv-btn pv-btn-section{' active' if f == folder else ''}\">"
         f"{esc(FOLDER_LABELS[f])}</button>" for f in FOLDERS)
     total = sum(len(models_by_channel.get(c.id, [])) for c in selected)
+    generic = [c for c in channels.values()
+               if getattr(c, "generic", False)
+               and not getattr(c, "has_user_rules", False)]
 
     def fmt_date(value):
         parts = str(value).split("-")
@@ -1006,16 +1152,36 @@ def render_preview(channels, selected, models_by_channel, site_prices,
                    f"<b>{esc(FOLDER_LABELS[folder])}</b> — بيعرض "
                    f"<b>{total}</b> موديل من {esc(fmt_date(date_from))} "
                    f"إلى {esc(fmt_date(date_to))}</p>")
+    if generic:
+        models_html += (
+            f"<p class=\"update-note\">تحذير: {len(generic)} قناة جديدة "
+            f"في فولدرات المتابعة بلا قواعد خاصة — بتتعامل بقواعد عامة "
+            f"حذرة وكل موديلاتها مراجعة لحد ما تضيف قواعدها من "
+            f"«أضف قاعدة» على أي موديل منها.</p>")
     if not selected:
-        models_html += ("<p class=\"meta\">افتح خانة القنوات وعلّم على "
-                        "قناة أو أكثر.</p>")
+        models_html += ("<p class=\"meta\">افتح فلترة وعلّم على قناة "
+                        "أو أكثر ودوس عرض.</p>")
+    remaining = limit
+    shown = 0
     for channel in selected:
+        models = models_by_channel.get(channel.id, [])
+        take = models[:max(0, remaining)]
+        shown += len(take)
+        remaining -= len(take)
         models_html += (f"<h2>{esc(channel.name)}</h2>"
-                        + models_grid(models_by_channel.get(channel.id, []),
-                                      site_prices, csrf, back,
+                        + models_grid(take, site_prices, csrf, back,
                                       show_prices=False,
                                       form_id=f'models-form-{channel.id}',
                                       empty_text="لا موديلات في المدة دي."))
+        if remaining <= 0:
+            break
+    if total > shown:
+        more_params = params + [("limit", str(limit + 80))]
+        more_url = "/preview?" + "&".join(
+            f"{k}={quote(str(v))}" for k, v in more_params)
+        models_html += (f"<a class=\"btn secondary more-models\" "
+                        f"href=\"{esc(more_url)}\">اعرض المزيد "
+                        f"({total - shown} باقي)</a>")
     body = (
         f"<form id=\"preview-filter\" method=\"get\" action=\"/preview\">"
         f"<input type=\"hidden\" name=\"applied\" value=\"1\">"
@@ -1044,20 +1210,38 @@ def render_preview(channels, selected, models_by_channel, site_prices,
         f"<div class=\"pv-progress{' on' if running else ''}\" "
         f"id=\"pv-progress\"><i id=\"pv-progress-bar\" "
         f"style=\"width:{pct}%\"></i></div>"
-        f"<div class=\"pv-status{' on' if running else ''}\" "
+        f"<div class=\"pv-status{' on' if status else ''}\" "
         f"id=\"pv-status\">{status}</div>"
         f"<div class=\"pv-panel pv-channels-panel\" "
-        f"id=\"pv-channels-panel\">{sections_html}</div>"
+        f"id=\"pv-channels-panel\">"
+        f"<div class=\"pv-days-row\"><label for=\"pv-refresh-days\">"
+        f"عدد أيام التحديث</label>"
+        f"<input type=\"number\" id=\"pv-refresh-days\" name=\"refresh_days\" "
+        f"min=\"1\" max=\"30\" value=\"{esc(days)}\">"
+        f"<span class=\"hint\">مستقل عن مدة العرض في فلترة</span></div>"
+        f"{sections_html}</div>"
         f"<div class=\"pv-panel pv-filter-panel\" id=\"pv-filter-panel\">"
         f"<div class=\"pv-filter-grid\">"
         f"<label>من تاريخ<input type=\"date\" id=\"pv-date-from\" "
         f"name=\"from\" value=\"{esc(date_from)}\" required></label>"
         f"<label>إلى تاريخ<input type=\"date\" id=\"pv-date-to\" "
         f"name=\"to\" value=\"{esc(date_to)}\" required></label>"
+        f"</div>"
+        f"<div class=\"pv-filter-channels\">"
+        f"<div class=\"pv-row\">"
+        f"<button type=\"button\" class=\"pv-btn pv-channels-btn\" "
+        f"id=\"pv-filter-channels-btn\" aria-expanded=\"false\">"
+        f"<span>القنوات</span>"
+        f"<span class=\"count\" id=\"pv-filter-channels-count\">"
+        f"{f'محدد {len(display_ids)} قناة' if display_ids else 'مفيش قناة محددة'}"
+        f"</span><span class=\"chev\">▼</span></button>"
+        f"<button type=\"button\" class=\"pv-btn pv-show-btn\" "
+        f"id=\"pv-show-btn\">عرض</button></div>"
+        f"<div class=\"pv-panel pv-channels-panel\" "
+        f"id=\"pv-filter-channels-panel\">{filter_sections_html}</div>"
         f"</div></div></div></form>"
         f"<div id=\"preview-models\">{models_html}</div>")
     return page("المعاينة", body)
-
 
 def render_add_rule(channel, caption, csrf, back, msg_id, result=None, shapes=None):
     shapes = shapes or {}
@@ -1246,7 +1430,7 @@ def _review_photo(item, photo, colours):
             f"اعتمد</button></div></details>")
     return (
         f"<div class=\"photo-card\">"
-        f"<img src=\"/orig/{quote(photo['img800'])}\" alt=\"\">"
+        f"<img src=\"/orig/{quote(photo['img800'])}\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
         f"<span class=\"num\">{photo['i']}</span>"
         f"<button class=\"exclude\" type=\"submit\" formaction=\"/review-photo\" "
         f"name=\"exclude\" value=\"{photo['i']}\" title=\"استبعد\">✕</button>"

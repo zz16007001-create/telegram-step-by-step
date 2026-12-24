@@ -18,6 +18,7 @@ from pathlib import Path
 from app.config import DATA, FOLDERS, RULES_PATH
 
 USER_RULES_PATH = DATA / "user-rules.json"
+DISCOVERED_PATH = DATA / "discovered_channels.json"
 
 _ARABIC_INDIC = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
@@ -64,6 +65,8 @@ class Channel:
         self.name = raw.get("name") or str(cid)
         self.folder = raw.get("folder")
         self.username = raw.get("username")
+        self.generic = bool(raw.get("generic"))
+        self.has_user_rules = False
         self.code_patterns = [] if self.folder == "دهب" else _patterns(raw.get("code_rules"))
         self.price_patterns = _patterns(raw.get("price_rules"))
         self.size_patterns = _patterns(raw.get("size_rules")) if self.folder == "احذية" else []
@@ -94,14 +97,64 @@ class Channel:
         return f"https://t.me/c/{self.id}/{msg_id}"
 
 
+def generic_channel(cid, name, folder, username=None):
+    """قناة جديدة في فولدر المتابعة بلا قواعد خاصة بعد.
+
+    قواعد عامة حذرة فقط: سعر/كود/مقاسات مكتوبة بعلامة صريحة،
+    وكل موديل يروح مراجعة ولا يُقبل تلقائيًا أبدًا لحد ما صاحب
+    البرنامج يضيف قواعدها الخاصة من زر «أضف قاعدة».
+    """
+    raw = {"name": name or str(cid), "folder": folder,
+           "username": username, "generic": True,
+           "code_rules": {"patterns": [] if folder == "دهب" else [
+               {"id": "generic_code",
+                "pattern": r"(?i)(?:code|cod|كود|رقم الموديل)\s*[:#\-]?\s*(?P<code>[A-Za-z]*[0-9][A-Za-z0-9\-/]*)"}]},
+           "price_rules": {"patterns": [
+               {"id": "generic_price_shop",
+                "pattern": r"(?i)(?:price\s*shop|سعر المحل|سعر الجملة)\s*[:\-]?\s*(?P<price>[0-9]+(?:[.,][0-9]+)?)",
+                "meaning_ar": "سعر محل مكتوب صراحة — قناة بلا قواعد خاصة"},
+               {"id": "generic_price_online",
+                "pattern": r"(?i)(?:price\s*online|سعر النت|سعر الأونلاين|سعر الاونلاين)\s*[:\-]?\s*(?P<price>[0-9]+(?:[.,][0-9]+)?)",
+                "meaning_ar": "سعر نت مكتوب صراحة — قناة بلا قواعد خاصة"},
+               {"id": "generic_price",
+                "pattern": r"(?i)(?:price|السعر|سعر)\s*[:\-]?\s*(?P<price>[0-9]+(?:[.,][0-9]+)?)[ \t]*(?:جنيه|ج)?",
+                "meaning_ar": "سعر مكتوب صراحة ومعناه غير مؤكد — قناة بلا قواعد خاصة"}]},
+           "size_rules": {"patterns": [
+               {"id": "generic_sizes",
+                "pattern": r"(?i)(?:size|مقاسات|مقاس)\s*[:\-]?\s*(?P<lo>[0-9]{2})\s*[/\-]\s*(?P<hi>[0-9]{2})"}]}
+           if folder == "احذية" else {"patterns": []},
+           "exclude_rules": {"patterns": []}}
+    return Channel(cid, raw)
+
+
+_rules_cache = {}
+
+
+def _stamp(path):
+    try:
+        st = Path(path).stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 def load_rules(path=RULES_PATH, user_rules=None):
     """قواعد القنوات النهائية + قواعد صاحب البرنامج المضافة آخر طبقة دائمًا.
 
     user_rules: قائمة قواعد مضافة (من data/user-rules.json افتراضيًا عند
     القراءة من المسار الافتراضي) — لا تسبق القديم أبدًا فلا تكسره.
     """
+    default_path = Path(path) == RULES_PATH
+    cache_key = None
+    if user_rules is None and default_path:
+        # قراءة ملف القواعد 1.3 ميجا وتفسيره مرة واحدة ما دام لم يتغير،
+        # بدل تكراره مع كل صفحة وقناة — من أسباب ثقل التنقل والتحديث.
+        cache_key = (_stamp(path), _stamp(USER_RULES_PATH),
+                     _stamp(DISCOVERED_PATH))
+        if cache_key in _rules_cache:
+            return _rules_cache[cache_key]
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if user_rules is None and Path(path) == RULES_PATH:
+    if user_rules is None and default_path:
         try:
             user_rules = json.loads(USER_RULES_PATH.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -125,7 +178,42 @@ def load_rules(path=RULES_PATH, user_rules=None):
                 continue
             target.append(pat)
         channels[ch.id] = ch
-    return data.get("meta") or {}, channels
+    if default_path and cache_key is not None:
+        # قنوات اكتُشفت في فولدرات المتابعة وليست في ملف القواعد:
+        # تظهر بتحذير وتتعامل بقواعد عامة حذرة ومراجعة دائمًا.
+        try:
+            discovered = json.loads(
+                DISCOVERED_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            discovered = []
+        for entry in discovered or []:
+            try:
+                cid = int(entry["id"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if cid in channels or entry.get("folder") not in FOLDERS:
+                continue
+            ch = generic_channel(cid, entry.get("name"),
+                                 entry["folder"], entry.get("username"))
+            for rule in by_channel.get(cid, []):
+                pat = {"id": rule["id"], "pattern": rule["pattern"],
+                       "flags": ["IGNORECASE"], "user_rule": True,
+                       "priority": 999, "role": rule.get("role")}
+                pat["_rx"] = _compile(pat)
+                if ch.folder == "دهب" and rule["field"] != "price":
+                    continue
+                {"code": ch.code_patterns, "price": ch.price_patterns,
+                 "sizes": ch.size_patterns}[rule["field"]].append(pat)
+                ch.has_user_rules = True
+            channels[cid] = ch
+    for cid, rules in by_channel.items():
+        if cid in channels and rules:
+            channels[cid].has_user_rules = True
+    result = (data.get("meta") or {}, channels)
+    if cache_key is not None:
+        _rules_cache.clear()
+        _rules_cache[cache_key] = result
+    return result
 
 
 def _meaning(pat):
@@ -331,6 +419,9 @@ def apply_rules(ch, caption):
         review.append("لا سعر ولا كود طابق قواعد القناة — مراجعة، لا تخمين")
     if not text.strip():
         review.append("بلا نص تاجر — مراجعة")
+
+    if getattr(ch, "generic", False) and not ch.has_user_rules:
+        review.append("قناة جديدة بلا قواعد خاصة — قواعد عامة حذرة ومراجعة لحد ما تضيف قواعدها")
 
     # سطور العرض: الكود ثم الأسعار بترتيبها في الكابشن ثم المقاسات،
     # كل سطر بصيغة التاجر كما كُتبت وبلا أي شرح بجانبه.

@@ -1,4 +1,5 @@
 """تخزين مشترك واحد: كتابة ذرية وJSON — تستخدمه كل الوحدات ولا يُعاد كتابته."""
+import copy
 import json
 import os
 import tempfile
@@ -33,25 +34,54 @@ class JsonStore:
         self.path = Path(path)
         self.default = default
         self._lock = threading.Lock()
+        self._cache = None
+        self._stamp = None
+
+    def _load_locked(self):
+        """يقرأ الملف مرة ويحتفظ به ما دام لم يتغير على القرص.
+
+        بصمة الحجم ووقت التعديل تكشف أي كتابة خارجية، والنسخة
+        المرجعة منفصلة فلا تعديلات العرض تلوث الذاكرة.
+        """
+        try:
+            st = self.path.stat()
+            stamp = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            stamp = None
+        if stamp is not None and stamp == self._stamp:
+            return copy.deepcopy(self._cache)
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            value = copy.deepcopy(self.default)
+            stamp = None
+        self._cache = copy.deepcopy(value)
+        self._stamp = stamp
+        return value
 
     def read(self):
         with self._lock:
-            try:
-                return json.loads(self.path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                return json.loads(json.dumps(self.default))
+            return self._load_locked()
 
     def write(self, value):
         with self._lock:
             atomic_write(self.path, json.dumps(value, ensure_ascii=False))
+            self._cache = copy.deepcopy(value)
+            try:
+                st = self.path.stat()
+                self._stamp = (st.st_mtime_ns, st.st_size)
+            except OSError:
+                self._stamp = None
 
     def update(self, fn):
         """يقرأ ويعدّل ويكتب تحت قفل واحد ويرجع القيمة الجديدة."""
         with self._lock:
-            try:
-                value = json.loads(self.path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                value = json.loads(json.dumps(self.default))
-            value = fn(value)
+            value = fn(self._load_locked())
             atomic_write(self.path, json.dumps(value, ensure_ascii=False))
-            return value
+            self._cache = copy.deepcopy(value)
+            try:
+                st = self.path.stat()
+                self._stamp = (st.st_mtime_ns, st.st_size)
+            except OSError:
+                self._stamp = None
+            return copy.deepcopy(value)
