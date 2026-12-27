@@ -1,4 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
+# التشغيل اليدوي القديم بقى عن طريق المشرف: لو البرنامج وقع يعيد
+# تشغيله لوحده، وCtrl+C يوقفه وقفة مقصودة.
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p data/thumbs
-exec python3 -u -m app.main
+rm -f data/stop.requested
+exec bash termux/supervisor.sh

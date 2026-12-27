@@ -11,11 +11,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-from app.config import DATA, ORIGINALS, PORT
+from app.config import DATA, ORIGINALS, PORT, VERSION
 from app.rules import user_rules
 from app.rules.engine import load_rules
 from app.ai import providers
-from app.services import catalog, claude_gate, selection, self_update, upload
+from app.services import (autostart, catalog, claude_gate,
+                          selection, self_update, upload)
 from app.web import views
 from app.web.cat_icons import ICONS as CAT_ICONS
 from app.web.auth import COOKIE, COOKIE_MAX_AGE, LoginState
@@ -111,6 +112,11 @@ def make_handler(login_state, job=None,
 
         def do_GET(self):
             u = urlparse(self.path)
+            if u.path == "/healthz":
+                # فحص جاهزية للزرار اليدوي والمشرف: بلا بيانات حساسة.
+                return self._send(json.dumps(
+                    {"ok": True, "app": "shoozy", "version": VERSION}),
+                    ctype="application/json; charset=utf-8")
             q = parse_qs(u.query)
             if u.path == "/login":
                 cookie = login_state.try_login((q.get("code") or [""])[0])
@@ -265,7 +271,8 @@ def make_handler(login_state, job=None,
                     _, channels = load_rules()
                     return self._send(views.render_more(
                         catalog.settings(), user_rules.list_rules(), channels, csrf,
-                        ignored_texts=catalog.ignored_texts(), gate=claude_gate.state()))
+                        ignored_texts=catalog.ignored_texts(), gate=claude_gate.state(),
+                        autostart=autostart.autostart_status()))
                 if u.path == "/add-rule":
                     _, channels = load_rules()
                     cid = int((q.get("channel") or ["0"])[0])
@@ -607,7 +614,8 @@ def make_handler(login_state, job=None,
                     return self._send(views.render_more(
                         catalog.settings(), user_rules.list_rules(), channels,
                         login_state.csrf_token(), update_msg=message,
-                        ignored_texts=catalog.ignored_texts(), gate=claude_gate.state()))
+                        ignored_texts=catalog.ignored_texts(), gate=claude_gate.state(),
+                        autostart=autostart.autostart_status()))
                 return self._error("صفحة غير موجودة", 404)
             except Exception as e:
                 return self._error(str(e), 400)
@@ -616,9 +624,23 @@ def make_handler(login_state, job=None,
 
 
 def serve(port=PORT):
+    # حجز المنفذ أولًا: نسخة تانية بتفشل هنا قبل ما تلمس رابط الدخول
+    # أو تشغّل مجدول دفعات تاني على نفس جلسة تيليجرام.
+    holder = {}
+
+    class _LazyLogin:
+        def __getattr__(self, name):
+            return getattr(holder["state"], name)
+
+    server = ThreadingHTTPServer(("127.0.0.1", port),
+                                 make_handler(_LazyLogin()))
+    holder["state"] = LoginState(port=port)
+    try:
+        autostart.ensure_autostart()
+    except Exception:
+        pass  # التجهيز التلقائي ما يوقفش البرنامج أبدًا
     catalog.start_digest_scheduler()
-    login_state = LoginState(port=port)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(login_state))
-    print(f"البرنامج يعمل على http://127.0.0.1:{port}")
-    print("رابط الدخول أول مرة (وبعده الجلسة ثابتة):", login_state.link)
+    print(f"البرنامج يعمل على http://127.0.0.1:{port}", flush=True)
+    print("رابط الدخول أول مرة (وبعده الجلسة ثابتة):",
+          holder["state"].link, flush=True)
     server.serve_forever()

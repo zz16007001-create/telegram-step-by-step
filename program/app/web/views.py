@@ -1400,7 +1400,7 @@ def _gate_section(gate, csrf, gate_msg="", recovery_code=""):
 
 def render_more(settings, user_rules, channels, csrf, update_msg="",
                 ignored_texts=None, ai_msg=None, gate=None, gate_msg="",
-                recovery_code=""):
+                recovery_code="", autostart=None):
     rule_rows = "".join(
         f"<div class=\"chan\"><span>{esc(channels[int(r['channel_id'])].name if int(r['channel_id']) in channels else r['channel_id'])}"
         f" — {FIELD_AR[r['field']]}: {esc(r['shape'])}</span>"
@@ -1434,6 +1434,16 @@ def render_more(settings, user_rules, channels, csrf, update_msg="",
     return page("المزيد",
         f"<h2>المزيد</h2>"
         + _gate_section(gate, csrf, gate_msg, recovery_code)
+        + "<h2>التشغيل التلقائي</h2>"
+        + ("<p class=\"meta\">البرنامج بيشتغل لوحده بعد إعادة تشغيل "
+           "الموبايل، ولو وقع بيعيد تشغيل نفسه، وأيقونة Shoozy على "
+           "الشاشة للتشغيل اليدوي في الطوارئ.</p>"
+           if autostart and autostart.get("boot") and autostart.get("widget")
+           else "<p class=\"meta\">ملفات التشغيل التلقائي بتتجهز أول ما "
+           "البرنامج يشتغل على الموبايل. لازم مرة واحدة: تثبيت "
+           "Termux:Boot وTermux:Widget من نفس مصدر Termux، وفتح "
+           "Termux:Boot مرة، وإضافة ويدجت Shoozy للشاشة، وبطارية "
+           "Termux على عدم التقييد.</p>")
         + f"<h2>تحديث البرنامج</h2><p class=\"meta\">الإصدار الحالي {esc(VERSION)}. "
         f"التحديث من هنا على طول، وإعداداتك واتصالك بتيليجرام محفوظة.</p>"
         f"{('<p class=meta>' + esc(update_msg) + '</p>') if update_msg else ''}"

@@ -4,7 +4,8 @@
 set -e
 SRC="$(cd "$(dirname "$0")/.." && pwd)"; DEST="$HOME/rules-tester"
 for f in VERSION telegram-channel-rules.json README-AR.md app/main.py app/config.py \
-         termux/install.sh termux/run.sh termux/open.sh; do
+         termux/install.sh termux/run.sh termux/open.sh termux/start.sh \
+         termux/supervisor.sh termux/setup-autostart.sh; do
   [ -f "$SRC/$f" ] || { echo "حزمة ناقصة: $f — ما اتلمسش أي برنامج ولا بيانات"; exit 1; }
 done
 VER="$(tr -d ' \t\r\n' < "$SRC/VERSION")"
@@ -24,6 +25,7 @@ fi
 chmod +x "$DEST/termux/"*.sh
 echo "تم تثبيت الإصدار $VER في $DEST — جلسة تيليجرام وإعداداتك محفوظة"
 echo "أول مرة فقط — تسجيل دخول تيليجرام: cd ~/rules-tester && python3 -m app.telegram.reader login"
-echo "التشغيل: bash ~/rules-tester/termux/run.sh"
+bash "$DEST/termux/setup-autostart.sh" || true
+echo "التشغيل: دوس أيقونة Shoozy أو bash ~/rules-tester/termux/start.sh"
 echo "الفتح في المتصفح: bash ~/rules-tester/termux/open.sh"
 echo "بعد كده أي تحديث من داخل البرنامج: المزيد ← تحقق من تحديث ← حدّث دلوقتي"
